@@ -10,10 +10,13 @@ const { adaptClient } = require('../src/legacy/client-adapter.cjs');
 const root = path.resolve(__dirname, '..');
 const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const source = path.join(root, '.test-tools/current-dec3/source.swf');
+// Minesa's 3 Dec afternoon build changed both the display and the audio-mix
+// hooked bodies; the recipe keeps a reviewed variant for each build.
+const later = path.join(root, '.test-tools/current-dec3b/source.swf');
 const contract = path.join(root, 'runtime/game/resources/adaptive-contract-current.json');
 const available = fs.existsSync(source) && fs.existsSync(contract);
-const load = () => ({
-  input: fs.readFileSync(source),
+const load = (file = source) => ({
+  input: fs.readFileSync(file),
   recipe: JSON.parse(fs.readFileSync(contract, 'utf8')),
 });
 const main = (swf) =>
@@ -44,11 +47,38 @@ function mutate(input, name) {
 }
 const units = (recipe) => recipe.units.map((unit) => unit.name);
 
+for (const [label, file] of [
+  ['morning', source],
+  ['afternoon', later],
+])
+  test(
+    `feature contract applies every unit to the 3 Dec ${label} client and changes only hooked bodies`,
+    { skip: !available || !fs.existsSync(file) },
+    () => checkComplete(load(file))
+  );
+
 test(
-  'feature contract applies every unit to the current client and changes only hooked bodies',
-  { skip: !available },
+  'one recipe holds a reviewed variant for each recent build of a changed body',
+  { skip: !available || !fs.existsSync(later) },
   () => {
-    const { input, recipe } = load();
+    const { recipe } = load();
+    const bodyHash = (file, name) =>
+      hash(
+        main(readSWF(fs.readFileSync(file))).abc.bodies.find((body) => body.name === name).bytes
+      );
+    for (const name of ['Game.method_1946', 'SoundManager.method_103']) {
+      const edit = recipe.units.flatMap((unit) => unit.edits).find((value) => value.name === name);
+      const hashes = edit.variants.map((variant) => variant.delta.inputHash);
+      assert(edit.variants.length <= 8);
+      assert.equal(new Set(hashes).size, hashes.length, name);
+      assert.notEqual(bodyHash(source, name), bodyHash(later, name), name);
+      for (const file of [source, later]) assert(hashes.includes(bodyHash(file, name)), name);
+    }
+  }
+);
+
+function checkComplete({ input, recipe }) {
+  {
     assert.equal(recipe.format, 3);
     const result = adaptiveClient(input, recipe);
     assert(result);
@@ -74,7 +104,7 @@ test(
     assert(adapted.display && adapted.audio);
     assert.equal(adapted.units.length, recipe.units.length);
   }
-);
+}
 
 test(
   'an upstream change to a display guard keeps the audio units and the original display code',

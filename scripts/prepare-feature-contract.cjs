@@ -329,6 +329,12 @@ function prepare(source, baseFile) {
       )
         u.names.add(nameOf(index));
     u.owners.add(r.name.split('.')[0]);
+    // Earlier reviewed variants stay (newest first, at most eight) so the
+    // recipe keeps applying if Minesa rolls back or serves both builds.
+    const inputHash = hash(body.bytes);
+    const earlier = (base.edits.find((e) => e.name === r.name)?.variants || []).filter(
+      (v) => v.delta?.inputHash !== inputHash && Array.isArray(v.uses)
+    );
     u.edits.push({
       name: r.name,
       variants: [
@@ -337,7 +343,8 @@ function prepare(source, baseFile) {
           references: r.references,
           uses: merge(describe(before), describe(after)),
         },
-      ],
+        ...earlier,
+      ].slice(0, 8),
     });
   }
   for (const g of guards) {

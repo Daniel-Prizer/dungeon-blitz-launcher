@@ -4,6 +4,8 @@
 
 On 3 December, the multiplayer origin served a 1,300,593-byte client, SHA-256 `81d00afaf757aeb6975826ecbc2f3971c54b07dd48ed36589848f2ee739f698a`. Patch 0.34.0 supports it, and later builds that leave the hooked code alone, with the feature contract below. The November 13 exact contract stays as a fallback for that build.
 
+That afternoon Minesa deployed a 1,288,465-byte client (`swf-5296ccbe980a`, SHA-256 `2fe2279dd8fb5df46f4f589f926cc8a8fb82687de74628c7d7a70a9c6f5b96f1`). It changed two hooked bodies: `Game.method_1946` drops the bitmap lock/unlock around the parallax snapshot and draws it with `drawWithQuality`, and `SoundManager.method_103` no longer calls `GuildHall.NoteMusicChange`. Both were rebuilt with the same hooks and reviewed in raw p-code; no guard changed. Until 0.34.3 the display and audio-mix units were skipped on it (no widescreen in Original, High FPS refused). From 0.34.3 the recipe holds both variants, so both builds get all 19 units.
+
 For 0.33.9, all 73 SWF assets were checked on both origins: 52 master-list assets and 21 level libraries. Four changed since 0.33.8: LevelsAC, LevelsLI07, LevelsNR and UI_4. Their original bytes are retained without launcher edits. Exact layouts and reusable recipes live in src/legacy. The local-client contract remains restricted to the selected loopback origin. Deployment evidence is not permission to accept future hashes. The retained-world GPU adapter is research only.
 
 The current upstream door-trigger correction, graphics recovery catches, map recovery and unrelated game methods must remain intact. The launcher does not change dungeon rejoining, loot awards, simulation or server behavior.
@@ -31,7 +33,7 @@ Stage preamble, main ABC lead, root bindings, appended-pool content and the abse
 
 When an update changes a hooked or guarded method:
 
-1. Run `node scripts/prepare-feature-contract.cjs <client.swf> --base runtime/game/resources/adaptive-contract-current.json`. Unchanged bodies reuse their reviewed deltas. Changed hooked bodies are rebuilt offline by `scripts/RebaseBuilder.java` with the original anchors and hook counts; any other difference fails the build. Changed guards are reported and never approved automatically.
+1. Run `node scripts/prepare-feature-contract.cjs <client.swf> --base runtime/game/resources/adaptive-contract-current.json`. Unchanged bodies reuse their reviewed deltas. Changed hooked bodies are rebuilt offline by `scripts/RebaseBuilder.java` with the original anchors and hook counts; any other difference fails the build. The rebuilt variant goes first and the base recipe's earlier reviewed variants stay behind it (eight at most), so one recipe keeps serving both builds while Minesa rolls out or rolls back. Changed guards are reported and never approved automatically. Keep the previous recipe until the review is done; the generated recipe is gitignored and ships inside every packaged release (`resources/runtime/game/resources/`).
 2. Review the reported bodies with raw p-code as described below, then re-run with the reviewed guard hashes.
 3. After editing a helper (`src/legacy/Blitz*.as`), add `--helper <Name>` to recompile it with FFDec against the client and refresh the recipe's helper tags.
 4. Run `node --test test/feature-contract.test.cjs` and the live checks in [TESTING](TESTING.md).
