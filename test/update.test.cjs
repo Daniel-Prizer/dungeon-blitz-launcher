@@ -211,6 +211,19 @@ test('complete signed download pipeline stages exact files, rejects corruption/r
     await pending;
     assert.equal(cancelled.status.phase, 'idle');
     assert.equal(cancelled.busy, false);
+    // A profile folder that is a junction (Daniel's lives on another drive)
+    // still updates: staging happens under the real path, which the native
+    // helper accepts, instead of failing at "protect".
+    fs.mkdirSync(path.join(dir, 'profile-real'));
+    fs.symlinkSync(path.join(dir, 'profile-real'), path.join(dir, 'profile'), 'junction');
+    global.fetch = responses();
+    const linked = make('profile/updates');
+    await linked.check();
+    assert.equal(linked.status.phase, 'ready', linked.status.error);
+    assert(
+      linked.stage.startsWith(fs.realpathSync.native(path.join(dir, 'profile-real'))),
+      linked.stage
+    );
   } finally {
     global.fetch = savedFetch;
     fs.rmSync(dir, { recursive: true, force: true });

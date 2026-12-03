@@ -116,6 +116,15 @@ class Updater extends EventEmitter {
     Object.assign(this.status, patch);
     this.emit('state');
   }
+  // The profile folder may be a junction to another drive. The native helper
+  // rejects any reparse point in a staging path, so the cache switches to its
+  // real path (the cleanup checks compare against it); each fresh staging
+  // folder is still checked and protected by the helper.
+  stageDirectory(prefix) {
+    disk.mkdirSync(this.cache, { recursive: true });
+    this.cache = disk.realpathSync.native(this.cache);
+    return disk.mkdtempSync(path.join(this.cache, prefix));
+  }
   start() {
     this.stop(false);
     void this.refreshPrevious();
@@ -160,8 +169,7 @@ class Updater extends EventEmitter {
         6000000,
         signal
       );
-      disk.mkdirSync(this.cache, { recursive: true });
-      dir = disk.mkdtempSync(path.join(this.cache, 'rollback-'));
+      dir = this.stageDirectory('rollback-');
       await new Promise((resolve, reject) =>
         execFile(this.helper, ['protect', dir], { windowsHide: true, timeout: 10000 }, (e) =>
           e ? reject(e) : resolve()
@@ -261,8 +269,7 @@ class Updater extends EventEmitter {
               : resolve()
         )
       );
-      disk.mkdirSync(this.cache, { recursive: true });
-      const dir = disk.mkdtempSync(path.join(this.cache, 'stage-'));
+      const dir = this.stageDirectory('stage-');
       this.stage = dir;
       const archive = path.join(dir, 'payload.zip');
       await new Promise((resolve, reject) =>
