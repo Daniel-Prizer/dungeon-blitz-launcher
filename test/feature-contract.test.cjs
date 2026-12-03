@@ -1,0 +1,196 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { readSWF, writeSWF, encodeTag } = require('../src/legacy/swf-contract.cjs');
+const { adaptiveClient, patchAdaptiveClient } = require('../src/legacy/adaptive-patch.cjs');
+const { adaptClient } = require('../src/legacy/client-adapter.cjs');
+const root = path.resolve(__dirname, '..');
+const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
+const source = path.join(root, '.test-tools/current-dec3/source.swf');
+const contract = path.join(root, 'runtime/game/resources/adaptive-contract-current.json');
+const available = fs.existsSync(source) && fs.existsSync(contract);
+const load = () => ({
+  input: fs.readFileSync(source),
+  recipe: JSON.parse(fs.readFileSync(contract, 'utf8')),
+});
+const main = (swf) =>
+  swf.tags.find((tag) => tag.abc?.bodies.some((body) => body.name === 'Main.method_561'));
+// Rewrites one game method body (a stand-in for an upstream change to it).
+function mutate(input, name) {
+  const swf = readSWF(input),
+    tag = main(swf),
+    body = tag.abc.bodies.find((value) => value.name === name);
+  assert(body, name);
+  const changed = Buffer.from(body.bytes);
+  changed[body.codeOffset] ^= 1;
+  return writeSWF(
+    swf,
+    swf.tags.map((value) =>
+      value === tag
+        ? encodeTag(
+            82,
+            Buffer.concat([
+              tag.lead,
+              tag.abc.prefix,
+              ...tag.abc.bodies.map((other) => (other === body ? changed : other.bytes)),
+            ])
+          )
+        : value.raw
+    )
+  );
+}
+const units = (recipe) => recipe.units.map((unit) => unit.name);
+
+test(
+  'feature contract applies every unit to the current client and changes only hooked bodies',
+  { skip: !available },
+  () => {
+    const { input, recipe } = load();
+    assert.equal(recipe.format, 3);
+    const result = adaptiveClient(input, recipe);
+    assert(result);
+    assert.deepEqual(result.units, units(recipe));
+    const edited = new Set(recipe.units.flatMap((unit) => unit.edits.map((edit) => edit.name)));
+    const before = main(readSWF(input)).abc,
+      after = main(readSWF(result.bytes)).abc;
+    for (const body of before.bodies) {
+      const output = after.bodies.find((other) => other.id === body.id);
+      if (edited.has(body.name)) assert.notEqual(hash(output.bytes), hash(body.bytes), body.name);
+      else assert.equal(hash(output.bytes), hash(body.bytes), body.name);
+    }
+    const original = readSWF(input),
+      parsed = readSWF(result.bytes);
+    for (const tag of original.tags)
+      if (tag !== main(original))
+        assert(parsed.tags.some((other) => hash(other.raw) === hash(tag.raw)));
+    assert.deepEqual(patchAdaptiveClient(input, recipe), result.bytes);
+    const adapted = adaptClient(input, 'https://dungeonblitzr.theminesa.studio/', {
+      multiplayer: [recipe],
+    });
+    assert.equal(adapted.mode, 'contract');
+    assert(adapted.display && adapted.audio);
+    assert.equal(adapted.units.length, recipe.units.length);
+  }
+);
+
+test(
+  'an upstream change to a display guard keeps the audio units and the original display code',
+  { skip: !available },
+  () => {
+    const { input, recipe } = load();
+    const display = recipe.units.find((unit) => unit.name === 'display');
+    const changed = mutate(input, display.guards[0].name);
+    const result = adaptiveClient(changed, recipe);
+    assert(result);
+    assert(!result.units.includes('display'));
+    assert.deepEqual(
+      result.units,
+      units(recipe).filter((name) => name !== 'display')
+    );
+    const before = main(readSWF(changed)).abc,
+      after = main(readSWF(result.bytes)).abc;
+    for (const edit of display.edits) {
+      const body = before.bodies.find((value) => value.name === edit.name);
+      assert.equal(
+        hash(after.bodies.find((value) => value.id === body.id).bytes),
+        hash(body.bytes),
+        edit.name
+      );
+    }
+    const adapted = adaptClient(changed, 'https://dungeonblitzr.theminesa.studio/', {
+      multiplayer: [recipe],
+    });
+    assert.equal(adapted.display, false);
+    assert.equal(adapted.audio, true);
+  }
+);
+
+test(
+  'an upstream change to one hooked sound owner drops only that unit',
+  { skip: !available },
+  () => {
+    const { input, recipe } = load();
+    const changed = mutate(input, 'Entity.TakeDamage');
+    const result = adaptiveClient(changed, recipe);
+    assert(result);
+    assert.deepEqual(
+      result.units,
+      units(recipe).filter((name) => name !== 'audio:Entity.TakeDamage')
+    );
+  }
+);
+
+test(
+  'changed pool entries, missing traits and invalid recipes are rejected',
+  { skip: !available },
+  () => {
+    const { input, recipe } = load();
+    // A body's referenced pool entry no longer matches its reviewed content.
+    const pools = structuredClone(recipe);
+    const owner = pools.units.find((unit) => unit.name === 'audio:Room.method_562');
+    const use = owner.edits[0].variants[0].uses[0];
+    use[2] = use[2].replace(/^./, (c) => (c === '0' ? '1' : '0'));
+    assert.deepEqual(
+      adaptiveClient(input, pools).units,
+      units(recipe).filter((name) => name !== 'audio:Room.method_562')
+    );
+    // A trait the display helper relies on is missing from the client.
+    const traits = structuredClone(recipe);
+    traits.units[0].interface.push('0'.repeat(64));
+    assert(!adaptiveClient(input, traits).units.includes('display'));
+    // Whole-client checks stay strict.
+    assert.equal(adaptiveClient(input, { ...recipe, format: 4 }), null);
+    assert.equal(adaptiveClient(input, { ...recipe, leadHash: '0'.repeat(64) }), null);
+    const helper = structuredClone(recipe);
+    helper.helpers[0].hash = '0'.repeat(64);
+    assert.equal(adaptiveClient(input, helper), null);
+    // A client that already ships Blitz helpers is never patched twice.
+    assert.equal(adaptiveClient(adaptiveClient(input, recipe).bytes, recipe), null);
+  }
+);
+
+test(
+  'the adapter prefers a complete reviewed contract over a partial feature contract',
+  { skip: !available },
+  () => {
+    const nov13 = path.join(root, '.test-tools/current-nov13/source.swf');
+    const exact = path.join(root, 'runtime/game/resources/adaptive-contract-nov13.json');
+    if (!fs.existsSync(nov13) || !fs.existsSync(exact)) return;
+    const { recipe } = load(),
+      input = fs.readFileSync(nov13),
+      reviewed = JSON.parse(fs.readFileSync(exact, 'utf8'));
+    const partial = adaptiveClient(input, recipe);
+    assert(partial && partial.units.length < recipe.units.length);
+    const adapted = adaptClient(input, 'https://dungeonblitzr.theminesa.studio/', {
+      multiplayer: [recipe, reviewed],
+    });
+    assert.deepEqual(adapted.units, ['all']);
+    assert.equal(hash(adapted.patched), hash(patchAdaptiveClient(input, reviewed)));
+  }
+);
+
+test(
+  'the shipped input helper carries the auto-pet callbacks the launcher calls',
+  { skip: !available },
+  () => {
+    const { recipe } = load();
+    const helpers = recipe.helpers.map((entry) => Buffer.from(entry.data, 'base64'));
+    for (const name of ['BlitzSetAutoPet', 'BlitzPetState', 'BlitzMount', 'BlitzAutorun'])
+      assert(
+        helpers.some((bytes) => bytes.includes(Buffer.from(name))),
+        name
+      );
+    const legacy = fs.readFileSync(path.join(root, 'src/legacy/main.cjs'), 'utf8');
+    assert.match(legacy, /BlitzSetAutoPet/);
+    // The High FPS player rejects unknown commands, so the launcher only sends
+    // auto-pet to the Original host.
+    const runtime = fs.readFileSync(path.join(root, 'src/legacy-runtime.cjs'), 'utf8');
+    assert.match(
+      runtime,
+      /!this\.nativePlayer &&\s*!this\.modern &&\s*\(!previous \|\| previous\.autoPet/
+    );
+  }
+);

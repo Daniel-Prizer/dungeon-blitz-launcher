@@ -14,7 +14,7 @@ The optional multiplayer player renders the whole original scene on the GPU. Its
 
 Automatic movie timelines retain their effective 60/s ceiling; the requested movie rate, elapsed-time game step, timers and network code remain unchanged. Lowering rendering resolution reduces raster work without changing picture zoom or the gameplay viewport. Cap and resolution changes apply on Save.
 
-High FPS uses a separate sign-in profile and a qualified client/artwork inventory. Unknown deployments restore Original while preserving the saved choice. Singleplayer retains its independent Original contract. The old retained-world GPU option is retired; its saved selection migrates to High FPS. Existing profiles remain on disk.
+High FPS uses a separate sign-in profile. A client is admitted when it was qualified exactly or when every unit of the update-tolerant feature contract applies; otherwise Original is restored and the saved choice is kept. Artwork is fetched live from the selected origin on every start and cached by content hash, so routine artwork updates do not disable High FPS. Singleplayer retains its independent Original contract. The old retained-world GPU option is retired; its saved selection migrates to High FPS. Existing profiles remain on disk.
 
 The tutorial keeps its authored 3:2 viewport so scripted targets and backgrounds align. Widescreen resumes after leaving the tutorial.
 
@@ -25,6 +25,7 @@ The tutorial keeps its authored 3:2 viewport so scripted targets and backgrounds
 - Cursor lock is opt-in and uses its saved shortcut. Settings, blur, hiding and close release it. Escape and F11 remain reserved; Alt+Tab and Alt+F4 retain their Windows behavior.
 - Crosshairs are optional game-window cursors. Original recoloring preserves cursor geometry and alpha; system cursors are not changed.
 - Enter activates the existing revive button when it is available. Chat, native cooldowns and held-key suppression still apply.
+- Optional auto-deploy pet (Original) presses the player's own pet key when no pet is out and the summon is off cooldown. It waits while typing, rebinding keys, in the forge, dead, using a power or in a cutscene, and backs off (3 s doubling to 60 s) when the game declines the summon, for example in towns. Game and server rules still apply.
 - The top-right refresh arrow restarts the current game and requests the same character through its normal Play handler, retaining fullscreen, zoom and rendering resolution. Resume expires after 60 seconds and cancels on manual input, a different account or a missing character. It requires the game's normal remembered session; no credentials are captured.
 
 ## Audio and links
@@ -39,4 +40,4 @@ Rankings and approved external game links open in the default browser. Genuine g
 
 Settings edits are local drafts until Save. Discard, Close, Back and Escape do not apply them. Crosshair, display and sound settings apply without restarting and are restored when the game replaces its session. Saving a new server address does not reconnect. The explicit Reconnect action applies server/renderer changes; acceleration requires restart.
 
-Display, input and category-audio helpers depend on reviewed client contracts. Window controls, settings and signed updating remain independent. See [compatibility review](MINESA-UPDATES.md) and [test coverage](TESTING.md).
+Display, input and category-audio helpers depend on reviewed client contracts. The feature contract applies each unit independently: an update that changes one hooked method restores only that feature's original code. Window controls, settings and signed updating remain independent. See [compatibility review](MINESA-UPDATES.md) and [test coverage](TESTING.md).

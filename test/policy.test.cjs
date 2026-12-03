@@ -53,6 +53,7 @@ test('launcher defaults and validation discard obsolete browser settings', () =>
       'audioMix',
       'cursorLock',
       'shiftMount',
+      'autoPet',
       'autorun',
       'autorunKey',
       'unlockKey',
@@ -85,6 +86,10 @@ test('launcher defaults and validation discard obsolete browser settings', () =>
     assert.equal(validSettings({ gameRenderer: mode }).gameRenderer, 'original');
   assert.equal(defaults.shiftMount, false);
   assert.equal(validSettings({ shiftMount: true }).shiftMount, true);
+  assert.equal(defaults.autoPet, false);
+  assert.equal(validSettings({ autoPet: true }).autoPet, true);
+  for (const value of [false, 1, 'true', null, {}, []])
+    assert.equal(validSettings({ autoPet: value }).autoPet, false);
   assert.equal(defaults.autorun, true);
   assert.equal(validSettings({ autorun: false }).autorun, false);
   assert.equal(validSettings({ autorun: true }).autorun, true);

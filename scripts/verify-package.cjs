@@ -146,6 +146,7 @@ const hash = (file) => crypto.createHash('sha256').update(fs.readFileSync(file))
     'client-layout-oct11.json',
     'client-deployment.json',
     'adaptive-patch.cjs',
+    'feature-contract.cjs',
     'swf-contract.cjs',
     'links.cjs',
     'audio-patch.cjs',
@@ -171,6 +172,10 @@ const hash = (file) => crypto.createHash('sha256').update(fs.readFileSync(file))
       path.join(output, 'resources/runtime/game/resources/adaptive-contract-effects-oct28.json')
     ),
     hash(path.join(root, 'runtime/game/resources/adaptive-contract-effects-oct28.json'))
+  );
+  assert.equal(
+    hash(path.join(output, 'resources/runtime/game/resources/adaptive-contract-current.json')),
+    hash(path.join(root, 'runtime/game/resources/adaptive-contract-current.json'))
   );
   assert.equal(
     hash(path.join(output, 'resources/runtime/game/resources/adaptive-contract-nov13.json')),

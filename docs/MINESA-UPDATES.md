@@ -2,9 +2,9 @@
 
 ## Deployment status
 
-On 13 November, both official origins served **swf-83273b93a571**, 1,186,159 bytes, SHA-256 `e7bd3d3adf3dacad9f238bdb7ad0bcd23c20e221fc5277f40d83ea7b0651e36d`. Patch 0.33.9 adds a separately guarded interface/string variant using the existing 32 feature hooks unchanged.
+On 3 December, the multiplayer origin served a 1,300,593-byte client, SHA-256 `81d00afaf757aeb6975826ecbc2f3971c54b07dd48ed36589848f2ee739f698a`. Patch 0.34.0 supports it, and later builds that leave the hooked code alone, with the feature contract below. The November 13 exact contract stays as a fallback for that build.
 
-All 73 SWF assets were checked on both origins: 52 master-list assets and 21 level libraries. Four changed since 0.33.8: LevelsAC, LevelsLI07, LevelsNR and UI_4. Their original bytes are retained without launcher edits. Exact layouts and reusable recipes live in src/legacy. The local-client contract remains restricted to the selected loopback origin. Deployment evidence is not permission to accept future hashes. The retained-world GPU adapter is research only.
+For 0.33.9, all 73 SWF assets were checked on both origins: 52 master-list assets and 21 level libraries. Four changed since 0.33.8: LevelsAC, LevelsLI07, LevelsNR and UI_4. Their original bytes are retained without launcher edits. Exact layouts and reusable recipes live in src/legacy. The local-client contract remains restricted to the selected loopback origin. Deployment evidence is not permission to accept future hashes. The retained-world GPU adapter is research only.
 
 The current upstream door-trigger correction, graphics recovery catches, map recovery and unrelated game methods must remain intact. The launcher does not change dungeon rejoining, loot awards, simulation or server behavior.
 
@@ -17,6 +17,24 @@ The current upstream door-trigger correction, graphics recovery catches, map rec
 5. Compare the same revision with enhancements disabled. If original loading also fails, inspect page parsing, origin restrictions, asset requests and server reachability.
 
 Unsupported adaptations retain the unmodified game and a compatibility note. They do not disable unrelated shell features. Saved preferences survive fallback.
+
+## Feature contract (format 3)
+
+Minesa ships client builds almost daily, and most change methods the launcher never touches. `runtime/game/resources/adaptive-contract-current.json` therefore pins features rather than whole clients. It has 19 independent units: `display` (canvas, widescreen, HUD and input helpers), `audio-mix` (tick and track hooks) and one `audio:<method>` unit per sound-owner wrap. Each unit pins:
+
+- every hooked method body byte-for-byte (`delta.inputHash`), plus at most eight reviewed variants;
+- every constant-pool entry those bodies and their replacements reference, compared by content rather than index (`uses`);
+- guard bodies whose behavior the helpers call into;
+- the game traits (owner, name, kind, type or signature) that the helpers and inserted instructions resolve (`interface`).
+
+Stage preamble, main ABC lead, root bindings, appended-pool content and the absence of game-supplied Blitz helpers stay whole-client checks. If a unit's check fails, that unit is skipped and its methods stay original; the other units still apply. The runtime never scans or generates code. The adapter prefers any contract that applies completely, including the older exact recipes, before taking the most complete partial one.
+
+When an update changes a hooked or guarded method:
+
+1. Run `node scripts/prepare-feature-contract.cjs <client.swf> --base runtime/game/resources/adaptive-contract-current.json`. Unchanged bodies reuse their reviewed deltas. Changed hooked bodies are rebuilt offline by `scripts/RebaseBuilder.java` with the original anchors and hook counts; any other difference fails the build. Changed guards are reported and never approved automatically.
+2. Review the reported bodies with raw p-code as described below, then re-run with the reviewed guard hashes.
+3. After editing a helper (`src/legacy/Blitz*.as`), add `--helper <Name>` to recompile it with FFDec against the client and refresh the recipe's helper tags.
+4. Run `node --test test/feature-contract.test.cjs` and the live checks in [TESTING](TESTING.md).
 
 ## Review and reconstruction
 
@@ -50,7 +68,9 @@ Historical review notes remain in Git at the corresponding release tags.
 
 ## High FPS admission
 
-The native player is qualified separately for this deployment. The complete Original contract produces enhanced SHA-256 `1649d1717d914713be2b17c04e736b744e3d85926236c29b12f4a3511e18dcaf`. Admission verifies both client hashes and every listed artwork hash on both official origins. Public MP3s use a separate exact-name allowlist and bounded format-checked cache.
+High FPS admits a client that was qualified exactly, or one where every unit of the feature contract applies. Artwork is always fetched live from the official origin and cached by content hash. Changed or new artwork is served as published and recorded as unreviewed in the evidence; it is not rejected. Level libraries that move or appear after review are fetched from the same origin on demand (bounded `/p/<rev>/<name>.swf` paths, 16 MB each). Public MP3s keep a separate exact-name allowlist and bounded, format-checked cache. The player accepts only its own command set; the launcher never sends it Original-only commands such as `auto-pet`.
+
+Before 0.34.0, admission required exact client and artwork hashes, so every daily build turned High FPS off until a new release shipped. The 13 November enhanced SHA-256 `1649d1717d914713be2b17c04e736b744e3d85926236c29b12f4a3511e18dcaf` remains qualified exactly.
 
 The 0.31.2 compatibility update preserves Minesa's TouchBridge retention cleanup and new ScreenRepaint helper. That deployment prepends a three-instruction UI repaint call and adds its helper tag; the other 3,775 main method bodies and existing non-main tags are byte-identical to the preceding client. Review covered raw instructions, branches and both helper Error catches. The complete adapter retains the helper and its call. See the [deployment review](../research/native-player/deployments/2026-10-22.json).
 

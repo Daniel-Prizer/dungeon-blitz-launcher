@@ -51,7 +51,7 @@ let standIn = null;
     require('./verify-shim.cjs')(root, installed, current);
     for (const name of ['Start Menu', 'Desktop']) {
       const link = JSON.parse(
-        run('pwsh.exe', [
+        run('powershell.exe', [
           '-NoProfile',
           '-File',
           path.join(__dirname, 'read-shortcut.ps1'),

@@ -9,17 +9,9 @@ const { patchLocalIcons, localIconAsset } = require('./local-icon-patch.cjs');
 const { canonicalGameAddress } = require('./game-address.cjs');
 const { classifyLink } = require('./links.cjs');
 const adaptiveContract = [];
-for (const name of [
-  'adaptive-contract-nov13.json',
-  'adaptive-contract-effects-oct28.json',
-  'adaptive-contract-backdrop-oct19.json',
-  'adaptive-contract.json',
-  'adaptive-contract-oct15.json',
-  'adaptive-contract-oct16.json',
-  'adaptive-contract-oct17.json',
-  'adaptive-contract-recovery-oct17.json',
-  'adaptive-contract-map-oct19.json',
-])
+// The update-tolerant current contract first; the exact November recipe only
+// matches its own build. Older exact recipes stay in resources for tests.
+for (const name of ['adaptive-contract-current.json', 'adaptive-contract-nov13.json'])
   try {
     adaptiveContract.push(
       JSON.parse(require('fs').readFileSync(path.join(process.resourcesPath, name), 'utf8'))
@@ -170,6 +162,7 @@ let win,
   testClientHash = '',
   testAdapterMode = '';
 const testRequests = [];
+const testRequestStarts = new Map();
 const testIconRepairs = [];
 const testGpuConsole = [];
 let testOriginalClient = false;
@@ -182,14 +175,7 @@ let appliedDisplayKey = '',
 let showFPS = false,
   appliedShowFPS = null;
 const mountShortcut = new MountShortcut(async () => {
-  if (
-    !win ||
-    win.isDestroyed() ||
-    !win.isVisible() ||
-    !win.isFocused() ||
-    !clientIntegration ||
-    !audioIntegration
-  )
+  if (!win || win.isDestroyed() || !win.isVisible() || !win.isFocused() || !clientIntegration)
     return false;
   return win.webContents
     .executeJavaScript(
@@ -201,14 +187,7 @@ let widescreen = false,
   appliedWidescreen = null;
 const autorunShortcut = new AutorunShortcut(
   async () => {
-    if (
-      !win ||
-      win.isDestroyed() ||
-      !win.isVisible() ||
-      !win.isFocused() ||
-      !clientIntegration ||
-      !audioIntegration
-    )
+    if (!win || win.isDestroyed() || !win.isVisible() || !win.isFocused() || !clientIntegration)
       return false;
     return win.webContents
       .executeJavaScript(
@@ -230,13 +209,7 @@ let centeredHotbar = false,
 let centeredCamera = false,
   appliedCenteredCamera = null;
 async function applyCenteredCamera() {
-  if (
-    !win ||
-    win.isDestroyed() ||
-    !clientIntegration ||
-    !audioIntegration ||
-    appliedCenteredCamera === centeredCamera
-  )
+  if (!win || win.isDestroyed() || !clientIntegration || appliedCenteredCamera === centeredCamera)
     return;
   const wanted = centeredCamera;
   const applied = await win.webContents
@@ -247,13 +220,7 @@ async function applyCenteredCamera() {
   if (applied === true && centeredCamera === wanted) appliedCenteredCamera = wanted;
 }
 async function applyCenteredHotbar() {
-  if (
-    !win ||
-    win.isDestroyed() ||
-    !clientIntegration ||
-    !audioIntegration ||
-    appliedCenteredHotbar === centeredHotbar
-  )
+  if (!win || win.isDestroyed() || !clientIntegration || appliedCenteredHotbar === centeredHotbar)
     return;
   const wanted = centeredHotbar;
   const applied = await win.webContents
@@ -263,13 +230,24 @@ async function applyCenteredHotbar() {
     .catch(() => false);
   if (applied === true && centeredHotbar === wanted) appliedCenteredHotbar = wanted;
 }
+let autoPet = false,
+  appliedAutoPet = null;
+async function applyAutoPet() {
+  if (!win || win.isDestroyed() || !clientIntegration || appliedAutoPet === autoPet) return;
+  const wanted = autoPet;
+  const applied = await win.webContents
+    .executeJavaScript(
+      `(() => {const e=document.getElementById('DungeonBlitz');return typeof e?.BlitzSetAutoPet==='function'&&e.BlitzSetAutoPet(${wanted});})()`
+    )
+    .catch(() => false);
+  if (applied === true && autoPet === wanted) appliedAutoPet = wanted;
+}
 let appliedMountShortcut = null;
 async function applyMountShortcut() {
   if (
     !win ||
     win.isDestroyed() ||
     !clientIntegration ||
-    !audioIntegration ||
     appliedMountShortcut === mountShortcut.enabled
   )
     return;
@@ -282,14 +260,7 @@ async function applyMountShortcut() {
   if (applied === true && mountShortcut.enabled === wanted) appliedMountShortcut = wanted;
 }
 async function applyWidescreen() {
-  if (
-    !win ||
-    win.isDestroyed() ||
-    !clientIntegration ||
-    !audioIntegration ||
-    appliedWidescreen === widescreen
-  )
-    return;
+  if (!win || win.isDestroyed() || !clientIntegration || appliedWidescreen === widescreen) return;
   const wanted = widescreen;
   const applied = await win.webContents
     .executeJavaScript(
@@ -299,7 +270,7 @@ async function applyWidescreen() {
   if (applied === true && widescreen === wanted) appliedWidescreen = wanted;
 }
 async function applyFPSCounter() {
-  if (!win || win.isDestroyed() || appliedShowFPS === showFPS) return;
+  if (!win || win.isDestroyed() || !clientIntegration || appliedShowFPS === showFPS) return;
   const wanted = showFPS;
   const applied = await win.webContents
     .executeJavaScript(
@@ -366,10 +337,26 @@ if (
   process.env.BLITZ_GAME_ACCELERATION === '0' ||
   (process.env.BLITZ_HOST_TEST === '1' &&
     process.env.BLITZ_PRIVATE_DESKTOP &&
-    process.env.BLITZ_NATIVE_GPU !== '1')
+    process.env.BLITZ_NATIVE_GPU !== '1' &&
+    process.env.BLITZ_TEST_ACCELERATION !== '1')
 ) {
   app.disableHardwareAcceleration();
+} else if (!(
+  process.env.BLITZ_HOST_TEST === '1' && process.env.BLITZ_TEST_DIRECT_COMPOSITION === '1'
+)) {
+  // Flash paces its frames on the compositor's presentation feedback. Through
+  // DirectComposition that feedback arrives only a few times per second when
+  // this HWND is not composed directly by DWM (embedded/private desktops),
+  // which ran the whole game - input, sockets, loading - at 3-4 FPS. A plain
+  // swap chain keeps GPU presentation and 60 FPS pacing.
+  app.commandLine.appendSwitch('disable-direct-composition');
 }
+// Test-only: extra Chromium switches for GPU frame-pacing diagnostics.
+if (process.env.BLITZ_HOST_TEST === '1' && process.env.BLITZ_TEST_GPU_SWITCHES)
+  for (const entry of process.env.BLITZ_TEST_GPU_SWITCHES.split(',').slice(0, 8)) {
+    const [name, value] = entry.split('=');
+    if (/^[a-z0-9-]+$/.test(name)) app.commandLine.appendSwitch(name, value || '');
+  }
 function emit(data) {
   const message = JSON.stringify(data) + '\n';
   if (connected) pipe.write(message);
@@ -409,7 +396,7 @@ async function applyZoom() {
     )
     .catch(() => null);
   if (revision !== zoomRevision || win.isDestroyed()) return;
-  const native = clientIntegration && audioIntegration && probe?.native && !oldRenderingTest;
+  const native = clientIntegration && probe?.native && !oldRenderingTest;
   const density =
     probe && Number.isFinite(probe.density) && probe.density >= 0.5 && probe.density <= 8
       ? probe.density
@@ -464,12 +451,19 @@ app
     // cache before creating a renderer avoids legacy DevTools startup deadlocks.
     if (process.env.BLITZ_HOST_TEST === '1') await ses.clearCache();
     if (process.env.BLITZ_HOST_TEST === '1') {
+      // Request timings (epoch ms) let live tests compare transitions.
       const record = (details) => {
-        if (testRequests.length < 100)
+        const start = testRequestStarts.get(details.id);
+        testRequestStarts.delete(details.id);
+        if (testRequests.length < 1000)
           testRequests.push({
             path: new URL(details.url).pathname,
+            origin: new URL(details.url).origin === ORIGIN ? '' : new URL(details.url).origin,
             status: details.statusCode,
             error: details.error || '',
+            cache: !!details.fromCache,
+            start: start === undefined ? null : Math.round(start),
+            end: Math.round(details.timestamp),
           });
       };
       ses.webRequest.onCompleted(record);
@@ -483,6 +477,8 @@ app
     );
     ses.on('will-download', (event) => event.preventDefault());
     ses.webRequest.onBeforeRequest((details, callback) => {
+      if (process.env.BLITZ_HOST_TEST === '1' && testRequestStarts.size < 5000)
+        testRequestStarts.set(details.id, details.timestamp);
       // Only the selected canonical game origin, including for local clients.
       callback({ cancel: !gameURL(details.url) });
     });
@@ -749,7 +745,11 @@ app
               patched && require('./singleplayer-network.cjs').localizeClient(patched, LIVE, ports);
             if (!patched) throw Error('Owned singleplayer client contract rejected');
           }
-          if (process.env.BLITZ_HOST_TEST === '1') testAdapterMode = adapter.mode;
+          if (process.env.BLITZ_HOST_TEST === '1')
+            testAdapterMode =
+              adapter.units.length && !adapter.units.includes('all')
+                ? adapter.mode + ':' + adapter.units.length
+                : adapter.mode;
           if (process.env.BLITZ_HOST_TEST === '1')
             testClientHash = require('crypto').createHash('sha256').update(bytes).digest('hex');
           audioIntegration = adapter.audio;
@@ -773,8 +773,8 @@ app
               setImmediate(() => {
                 void nativeGpu.update(wc);
               });
-            clientIntegration = true;
-            emit({ type: 'client-integration', value: true });
+            clientIntegration = adapter.display || !!(nativeGpu && patched !== adapter.patched);
+            emit({ type: 'client-integration', value: clientIntegration });
             await applyZoom();
           } else {
             clientIntegration = false;
@@ -880,6 +880,7 @@ app
       appliedCenteredHotbar = null;
       appliedCenteredCamera = null;
       appliedMountShortcut = null;
+      appliedAutoPet = null;
       emit({ type: 'loading', value: true });
     });
     wc.on('did-stop-loading', () => emit({ type: 'loading', value: false }));
@@ -898,6 +899,7 @@ app
       void applyCenteredHotbar();
       void applyCenteredCamera();
       void applyMountShortcut();
+      void applyAutoPet();
       if (!appliedDisplayKey) void applyZoom();
     }, 1000);
     win.on('closed', () => clearInterval(audioTimer));
@@ -992,6 +994,10 @@ readMessages(pipe, async (cmd) => {
     if (cmd.type === 'shift-mount' && typeof cmd.value === 'boolean') {
       mountShortcut.configure(cmd.value);
       await applyMountShortcut();
+    }
+    if (cmd.type === 'auto-pet' && typeof cmd.value === 'boolean') {
+      autoPet = cmd.value;
+      await applyAutoPet();
     }
     if (cmd.type === 'autorun' && typeof cmd.value === 'boolean')
       autorunShortcut.configure(cmd.value, cmd.key);
@@ -1206,6 +1212,11 @@ readMessages(pipe, async (cmd) => {
           `(()=>{const e=document.getElementById('DungeonBlitz');return typeof e?.BlitzRenderState==='function'?e.BlitzRenderState():null})()`
         )
         .catch((error) => ({ probeError: error.message }));
+      const petProbe = await win.webContents
+        .executeJavaScript(
+          `(()=>{const e=document.getElementById('DungeonBlitz');return typeof e?.BlitzPetState==='function'?e.BlitzPetState():null})()`
+        )
+        .catch((error) => ({ probeError: error.message }));
       const probeDurationMs = Number(process.hrtime.bigint() - probeStarted) / 1e6;
       const cursorPixels = gameWindow.cursorPixels();
       geometry.cursorScope = Array.from(gameWindow.cursorScope());
@@ -1223,6 +1234,8 @@ readMessages(pipe, async (cmd) => {
           scale: win.webContents.getZoomFactor(),
           clientIntegration,
           audioIntegration,
+          gpuFeatureStatus: app.getGPUFeatureStatus(),
+          petProbe,
           testClientHash,
           testAdapterMode,
           audioProbe,

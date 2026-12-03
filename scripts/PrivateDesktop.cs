@@ -32,6 +32,7 @@ public static class PrivateDesktop {
   [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern bool ConvertStringSecurityDescriptorToSecurityDescriptor(string text,uint revision,out IntPtr descriptor,out uint length);
   [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr value);
   [DllImport("user32.dll",CharSet=CharSet.Unicode,SetLastError=true,EntryPoint="CreateDesktopW")] static extern IntPtr CreateTestDesktop(string name,IntPtr device,IntPtr mode,uint flags,uint access,ref SecurityAttributes security);
+  static uint Limit(){uint ms;var v=Environment.GetEnvironmentVariable("BLITZ_PRIVATE_TIMEOUT_MS");return v!=null&&uint.TryParse(v,out ms)&&ms>=1000&&ms<=3600000?ms:240000;}
   static bool Check() {
     string expected=Environment.GetEnvironmentVariable("BLITZ_PRIVATE_DESKTOP");
     if(expected==null || !expected.StartsWith("BlitzTest-"))return false;
@@ -60,7 +61,7 @@ public static class PrivateDesktop {
       if(!AssignProcessToJobObject(job,child.process)){TerminateProcess(child.process,5);throw new Exception("Could not isolate test process tree");}
       ResumeThread(child.thread);CloseHandle(child.thread);
       Console.WriteLine("Test process started on a separate desktop; input desktop unchanged.");
-      if(WaitForSingleObject(child.process,240000)!=0){CloseHandle(child.process);throw new Exception("Test timed out");}
+      if(WaitForSingleObject(child.process,Limit())!=0){CloseHandle(child.process);throw new Exception("Test timed out");}
       uint code;GetExitCodeProcess(child.process,out code);CloseHandle(child.process);Console.WriteLine("Private desktop test exit: "+code);return (int)code;
     } catch(Exception e){Console.Error.WriteLine(e.Message);return 6;}
     finally{CloseHandle(job);CloseDesktop(desktop);}

@@ -44,6 +44,7 @@ function validSettings(input = {}) {
     audioMix: validAudioMix(input.audioMix),
     cursorLock: input.cursorLock === true,
     shiftMount: input.shiftMount === true && input.unlockKey !== 'ShiftLeft',
+    autoPet: input.autoPet === true,
     autorun: input.autorun !== false,
     autorunKey: validAutorunKey(input.autorunKey) ? input.autorunKey : 'ö',
     unlockKey: Object.hasOwn(UNLOCK_KEYS, input.unlockKey) ? input.unlockKey : 'AltLeft',

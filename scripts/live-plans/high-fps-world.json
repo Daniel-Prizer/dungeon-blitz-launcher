@@ -1,0 +1,115 @@
+{
+ "name": "high-fps-world",
+ "accel": true,
+ "nativeInput": true,
+ "settings": {
+  "gameRenderer": "native",
+  "showFPS": true,
+  "experimentalWidescreen": true,
+  "shiftMount": true
+ },
+ "steps": [
+  {
+   "wait": 12000
+  },
+  {
+   "loggedIn": {
+    "at": [
+     1560,
+     1190
+    ],
+    "then": [
+     {
+      "wait": 2500
+     }
+    ],
+    "else": [
+     {
+      "click": [
+       500,
+       1255
+      ]
+     },
+     {
+      "wait": 2500
+     },
+     {
+      "click": [
+       1280,
+       597
+      ]
+     },
+     {
+      "wait": 200
+     },
+     {
+      "clear": 90
+     },
+     {
+      "secret": "login"
+     },
+     {
+      "click": [
+       1280,
+       708
+      ]
+     },
+     {
+      "wait": 200
+     },
+     {
+      "clear": 90
+     },
+     {
+      "secret": "password"
+     },
+     {
+      "wait": 300
+     },
+     {
+      "click": [
+       1445,
+       835
+      ]
+     },
+     {
+      "wait": 7000
+     }
+    ]
+   }
+  },
+  {
+   "click": [
+    1690,
+    1200
+   ]
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "click": [
+    1690,
+    1200
+   ]
+  },
+  {
+   "wait": 9000,
+   "capture": "world"
+  },
+  {
+   "states": {
+    "n": 5,
+    "every": 4000
+   }
+  },
+  {
+   "hold": "D",
+   "ms": 2000
+  },
+  {
+   "wait": 500,
+   "capture": "walked"
+  }
+ ]
+}

@@ -10,6 +10,7 @@ const {
   poolKinds,
 } = require('./swf-contract.cjs');
 const { patchAudio } = require('./audio-patch.cjs');
+const { patchFeatureClient } = require('./feature-contract.cjs');
 const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 function applyDelta(bytes, delta) {
   const header = Buffer.alloc(8);
@@ -25,6 +26,15 @@ function applyDelta(bytes, delta) {
 // still match. Appended symbols are preserved and helper references relocated.
 // Changed bodies outside these explicit contracts remain byte-for-byte intact.
 function patchAdaptiveClient(input, recipe) {
+  return adaptiveClient(input, recipe)?.bytes || null;
+}
+// Format 3 applies independent feature units; format 2 is all-or-nothing.
+function adaptiveClient(input, recipe) {
+  if (recipe?.format === 3) return patchFeatureClient(input, recipe, applyDelta);
+  const bytes = patchExactClient(input, recipe);
+  return bytes ? { bytes, units: ['all'] } : null;
+}
+function patchExactClient(input, recipe) {
   try {
     if (
       !recipe ||
@@ -200,4 +210,4 @@ function patchAdaptiveClient(input, recipe) {
     return null;
   }
 }
-module.exports = { patchAdaptiveClient };
+module.exports = { patchAdaptiveClient, adaptiveClient };

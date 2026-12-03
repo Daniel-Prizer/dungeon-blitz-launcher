@@ -41,6 +41,16 @@ function gameEnvironment(source, test = false) {
     /^BlitzTest-[a-f0-9]+$/.test(source.BLITZ_PRIVATE_DESKTOP)
   )
     result.BLITZ_PRIVATE_DESKTOP = source.BLITZ_PRIVATE_DESKTOP;
+  // Tests may keep GPU acceleration on the private desktop to match players.
+  if (test && source.BLITZ_TEST_ACCELERATION === '1') result.BLITZ_TEST_ACCELERATION = '1';
+  if (test && source.BLITZ_TEST_DIRECT_COMPOSITION === '1')
+    result.BLITZ_TEST_DIRECT_COMPOSITION = '1';
+  if (
+    test &&
+    typeof source.BLITZ_TEST_GPU_SWITCHES === 'string' &&
+    /^[a-z0-9=,.-]{1,200}$/.test(source.BLITZ_TEST_GPU_SWITCHES)
+  )
+    result.BLITZ_TEST_GPU_SWITCHES = source.BLITZ_TEST_GPU_SWITCHES;
   return result;
 }
 module.exports = { gameEnvironment };

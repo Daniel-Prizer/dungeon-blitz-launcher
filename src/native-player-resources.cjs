@@ -9,6 +9,7 @@ const { paths: audioPaths, createAudioCache } = require('./native-player-audio.c
 
 const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const recipes = [
+  'adaptive-contract-current.json',
   'adaptive-contract-nov13.json',
   'adaptive-contract-effects-oct28.json',
   'adaptive-contract-backdrop-oct19.json',
@@ -59,17 +60,32 @@ async function prepare(root, address, signal, cacheDirectory) {
   if (language) sourceURL.searchParams.set('lang', language);
   const source = await publicBytes(sourceURL.href, 4 * 1024 * 1024, preparationSignal);
   const admission = require('./native-player-admission.json');
-  if (!admission.clients.includes(digest(source)))
-    throw Error(
-      'This game revision has not been qualified for High FPS. Original rendering is active.'
-    );
-  const multiplayer = recipes.map((name) =>
-    JSON.parse(fs.readFileSync(path.join(root, 'game/resources', name)))
-  );
+  const multiplayer = recipes
+    .map((name) => {
+      try {
+        return JSON.parse(fs.readFileSync(path.join(root, 'game/resources', name)));
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
   const adapted = adaptClient(source, selected, { multiplayer });
-  if (adapted.mode !== 'contract' || !adapted.patched)
-    throw Error('Current client has no complete native presentation contract');
-  if (digest(adapted.patched) !== admission.enhanced[digest(source)])
+  // Minesa updates the client almost daily. A build is admitted when it was
+  // qualified exactly, or when every unit of the update-tolerant contract
+  // applies (all hooked bodies, guards and helper interfaces unchanged).
+  const qualified = admission.clients.includes(digest(source));
+  const complete =
+    adapted.mode === 'contract' &&
+    adapted.display &&
+    adapted.audio &&
+    multiplayer.some(
+      (recipe) => recipe.format === 3 && recipe.units.length === adapted.units.length
+    );
+  if (!adapted.patched || adapted.mode !== 'contract' || (!qualified && !complete))
+    throw Error(
+      'This game revision changed code the High FPS presentation relies on. Original rendering is active.'
+    );
+  if (qualified && !complete && digest(adapted.patched) !== admission.enhanced[digest(source)])
     throw Error(
       'The enhanced client changed after native qualification. Original rendering is active.'
     );
@@ -84,9 +100,10 @@ async function prepare(root, address, signal, cacheDirectory) {
     .filter((entry) => entry.name.endsWith('.swf'))
     .map((entry) => entry.name)
     .sort();
-  if (JSON.stringify(artworkNames) !== JSON.stringify(admission.artwork))
+  if (!artworkNames.length || artworkNames.length > 256)
     throw Error('The native artwork manifest changed. Original rendering is active.');
   // Level libraries load on demand and are absent from masterFileList.xml.
+  // Reviewed ones are preloaded; others are fetched from the origin on demand.
   const levels = levelFiles(known, admission.levels);
   const files = new Map([
     [sourceURL.pathname, { bytes: adapted.patched, type: 'application/x-shockwave-flash' }],
@@ -96,32 +113,47 @@ async function prepare(root, address, signal, cacheDirectory) {
   let total = 0;
   async function admitted(entry) {
     const expected = known.find((value) => value.name === entry.name);
-    if (!expected || !/^[a-f0-9]{64}$/.test(expected.sha256))
-      throw Error('Unreviewed native artwork: ' + entry.name);
-    const cached = path.join(directory, expected.sha256 + '.swf');
-    let bytes;
-    try {
-      const value = fs.readFileSync(cached);
-      if (digest(value) === expected.sha256) bytes = value;
-    } catch {}
-    // The live URL is checked even when an older verified cache exists.
-    // A same-path deployment must not be hidden by that cache.
+    // The live URL is always fetched: a same-path deployment must not be hidden
+    // by an older cache. Updated artwork is served as published (content-
+    // addressed cache); the reviewed hash only records whether it changed.
     const current = await publicBytes(origin + entry.pathname, 16 * 1024 * 1024, preparationSignal);
     const sha256 = digest(current);
-    if (sha256 !== expected.sha256) throw Error('Native artwork changed: ' + entry.name);
     total += current.length;
     if (total > 256 * 1024 * 1024) throw Error('Native artwork budget exceeded');
-    if (!bytes) {
-      bytes = current;
-      fs.writeFileSync(cached, bytes, { flag: 'w' });
-    }
+    const cached = path.join(directory, sha256 + '.swf');
+    let present = false;
+    try {
+      present = digest(fs.readFileSync(cached)) === sha256;
+    } catch {}
+    if (!present) fs.writeFileSync(cached, current, { flag: 'w' });
     files.set(entry.pathname, { file: cached, type: 'application/x-shockwave-flash' });
-    evidence.push({ name: entry.name, pathname: entry.pathname, sha256, bytes: bytes.length });
+    evidence.push({
+      name: entry.name,
+      pathname: entry.pathname,
+      sha256,
+      bytes: current.length,
+      reviewed: expected?.sha256 === sha256,
+    });
   }
   const swfs = [...entries.filter((entry) => entry.name.endsWith('.swf')), ...levels];
   // Two bounded downloads; no account endpoints, cookies or persisted sessions.
+  // Preloaded levels are an optimization; a moved level is fetched on demand.
   for (let index = 0; index < swfs.length; index += 2)
-    await Promise.all(swfs.slice(index, index + 2).map(admitted));
+    await Promise.all(
+      swfs
+        .slice(index, index + 2)
+        .map((entry) =>
+          levels.includes(entry) ? admitted(entry).catch(() => {}) : admitted(entry)
+        )
+    );
+  // Artwork replaced by an update is no longer referenced; keep the cache to
+  // the current deployment.
+  const current = new Set(evidence.map((entry) => entry.sha256 + '.swf'));
+  for (const name of fs.readdirSync(directory))
+    if (/^[a-f0-9]{64}\.swf$/.test(name) && !current.has(name))
+      try {
+        fs.rmSync(path.join(directory, name), { force: true });
+      } catch {}
 
   for (const entry of entries.filter((entry) => !entry.name.endsWith('.swf'))) {
     files.set(entry.pathname, {
@@ -162,7 +194,10 @@ async function prepare(root, address, signal, cacheDirectory) {
       response.writeHead(400);
       return response.end();
     }
-    const resource = files.get(url.pathname);
+    let resource = files.get(url.pathname);
+    // Level libraries and artwork added after review: same origin, bounded names.
+    if (!resource && /^\/p\/[a-z0-9]{1,12}\/[A-Za-z0-9_]{1,64}\.swf$/.test(url.pathname))
+      resource = { publicURL: origin + url.pathname, type: 'application/x-shockwave-flash' };
     if (!resource) {
       response.writeHead(404);
       return response.end();
@@ -173,7 +208,7 @@ async function prepare(root, address, signal, cacheDirectory) {
         (resource.audio ? await audio.load(url.pathname) : null) ||
         (resource.file
           ? fs.readFileSync(resource.file)
-          : await publicBytes(resource.publicURL, 8 * 1024 * 1024, lifetime.signal));
+          : await publicBytes(resource.publicURL, 16 * 1024 * 1024, lifetime.signal));
       response.setHeader('Content-Type', resource.type);
       response.setHeader('Cache-Control', 'no-store');
       response.end(bytes);
@@ -200,6 +235,7 @@ async function prepare(root, address, signal, cacheDirectory) {
       sourceSha256: digest(source),
       enhancedSha256: digest(adapted.patched),
       mode: adapted.mode,
+      qualified,
       artwork: evidence,
     },
     close: () => {

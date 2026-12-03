@@ -76,7 +76,7 @@ class LegacyRuntime extends EventEmitter {
         BLITZ_NATIVE_RESOURCE_BROKER: native.brokerURL,
         BLITZ_NATIVE_RESOURCE_ORIGIN: native.origin,
         BLITZ_NATIVE_RESOURCE_TOKEN: native.token,
-        RUST_LOG: 'off',
+        RUST_LOG: test && process.env.BLITZ_TEST_RUST_LOG ? process.env.BLITZ_TEST_RUST_LOG : 'off',
       });
       nativeArguments = [
         '--no-gui',
@@ -144,6 +144,7 @@ class LegacyRuntime extends EventEmitter {
               : `Game runtime ready: Electron ${event.electron}, Chromium ${event.chromium}`
           );
           if (!/^\d+$/.test(event.hwnd)) return;
+          this.gameWindow = event.hwnd;
           // Hidden tests never create, raise, focus or reparent desktop windows.
           if (this.test && !this.privateDesktop) {
             if (this.bounds) this.resize(...this.bounds);
@@ -299,6 +300,13 @@ class LegacyRuntime extends EventEmitter {
       this.send({ type: 'centered-camera', value: this.settings.centeredCamera });
     if (!previous || previous.shiftMount !== this.settings.shiftMount)
       this.send({ type: 'shift-mount', value: this.settings.shiftMount });
+    // The High FPS player accepts only its own reviewed command set.
+    if (
+      !this.nativePlayer &&
+      !this.modern &&
+      (!previous || previous.autoPet !== this.settings.autoPet)
+    )
+      this.send({ type: 'auto-pet', value: this.settings.autoPet });
     if (
       !previous ||
       previous.autorun !== this.settings.autorun ||

@@ -234,7 +234,8 @@ async function startGame(settingsOverride = null, resume = null) {
           prepared.frameCap = settings.nativeFrameCap;
           Runtime = NativePlayerRuntime;
         } catch (e) {
-          nativeFallback = e.message;
+          // A newer launch aborted this preparation; its status is not ours.
+          if (revision === launchRevision) nativeFallback = e.message;
         }
         if (nativePreparation === controller) nativePreparation = null;
         if (closing || revision !== launchRevision) {
@@ -495,6 +496,8 @@ async function action(name, value) {
         throw new Error('Automatic updates must be on or off.');
       if ('shiftMount' in value && typeof value.shiftMount !== 'boolean')
         throw new Error('Left Shift mount shortcut must be on or off.');
+      if ('autoPet' in value && typeof value.autoPet !== 'boolean')
+        throw new Error('Pet auto-deploy must be on or off.');
       if ('autorun' in value && typeof value.autorun !== 'boolean')
         throw new Error('Autorun must be on or off.');
       if ('autorunKey' in value && !validAutorunKey(value.autorunKey))

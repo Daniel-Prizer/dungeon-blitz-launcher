@@ -23,8 +23,9 @@ async function prepare() {
   }
   if (crypto.createHash('sha256').update(fs.readFileSync(installer)).digest('hex') !== hash)
     throw Error('Inno compiler hash mismatch');
+  // Windows PowerShell ships with Windows (PowerShell 7 may not be installed).
   execFileSync(
-    'pwsh.exe',
+    'powershell.exe',
     ['-NoProfile', '-File', path.join(__dirname, 'verify-inno.ps1'), installer],
     { stdio: 'inherit', windowsHide: true }
   );

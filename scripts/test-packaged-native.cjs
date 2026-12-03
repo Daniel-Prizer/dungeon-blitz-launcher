@@ -38,14 +38,20 @@ async function probe(config) {
       level.sha256
     );
     assert.equal((await fetch(resources.brokerURL + level.pathname)).status, 403);
-    assert.equal(
-      (
-        await fetch(resources.brokerURL + '/p/cbp/LevelsUnknown.swf', {
-          headers: { 'x-blitz-resource-token': resources.token },
-        })
-      ).status,
-      404
-    );
+    const read = (pathname) =>
+      fetch(resources.brokerURL + pathname, {
+        headers: { 'x-blitz-resource-token': resources.token },
+      }).then((value) => value.status);
+    // Unlisted level libraries are proxied from the selected origin only; one
+    // the origin does not publish is never served.
+    assert.equal(await read('/p/cbp/LevelsUnknown.swf'), 502);
+    for (const pathname of [
+      '/p/cbp/LevelsUnknown.xml',
+      '/p/cbp/sub/LevelsUnknown.swf',
+      '/p/cbp/..%2FLevelsBT.swf',
+      '/other/LevelsUnknown.swf',
+    ])
+      assert.equal(await read(pathname), 404, pathname);
     fs.writeFileSync(
       path.join(config.out, 'receipt.json'),
       JSON.stringify({

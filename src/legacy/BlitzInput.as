@@ -31,11 +31,16 @@ package {
   private static var resumeUser:uint=0;
   private static var resumeStarted:uint=0;
   private static var reviveHeld:Boolean=false;
+  private static var autoPet:Boolean=false;
+  private static var petPressedAt:uint=0;
+  private static var petBackoff:uint=0;
+  private static var petPresses:uint=0;
   public static function Attach(value:Main):void {
    main=value;
-   if(!registered&&ExternalInterface.available){ExternalInterface.addCallback("BlitzMount",Mount);ExternalInterface.addCallback("BlitzSetMountShortcut",SetMountShortcut);ExternalInterface.addCallback("BlitzAutorun",Autorun);ExternalInterface.addCallback("BlitzStopAutorun",StopAutorun);ExternalInterface.addCallback("BlitzResumeCharacter",ResumeCharacter);ExternalInterface.addCallback("BlitzRefreshState",RefreshState);registered=true;}
+   if(!registered&&ExternalInterface.available){ExternalInterface.addCallback("BlitzMount",Mount);ExternalInterface.addCallback("BlitzSetMountShortcut",SetMountShortcut);ExternalInterface.addCallback("BlitzAutorun",Autorun);ExternalInterface.addCallback("BlitzStopAutorun",StopAutorun);ExternalInterface.addCallback("BlitzResumeCharacter",ResumeCharacter);ExternalInterface.addCallback("BlitzRefreshState",RefreshState);ExternalInterface.addCallback("BlitzSetAutoPet",SetAutoPet);ExternalInterface.addCallback("BlitzPetState",PetState);registered=true;}
    main.addEventListener(Event.ENTER_FRAME,UpdateMountLabel,false,-102,true);
    main.addEventListener(Event.ENTER_FRAME,CheckAutorun,false,-103,true);
+   main.addEventListener(Event.ENTER_FRAME,CheckPet,false,-105,true);
    main.stage.addEventListener(KeyboardEvent.KEY_DOWN,ManualInput,true,100,true);
    main.stage.addEventListener(KeyboardEvent.KEY_DOWN,ManualInput,false,100,true);
    main.addEventListener(Event.ENTER_FRAME,UpdateRefresh,false,-104,true);
@@ -186,6 +191,48 @@ package {
    // bounded normal-context map, then verify the current input context agrees.
    for(var key:int=1;key<255;key++)if(game.mKeybindManager.method_31(key,game.CONTEXT_NORMAL)==Game.const_274&&game.mKeybindManager.method_907(key)==Game.const_274)return key;
    return 0;
+  }
+  // Opt-in pet auto-deploy. Presses the player's own pet key only while no pet
+  // is out, the summon is off cooldown and the player is free to act, so the
+  // game's handler (which dismisses an active pet) always summons. The game's
+  // input, power checks and server still decide; retries back off when the
+  // summon does not happen (towns, blocked powers).
+  public static function SetAutoPet(enabled:Boolean):Boolean {autoPet=enabled;petBackoff=0;return true;}
+  public static function PetKey(game:Game):int {
+   if(!game||!game.mKeybindManager||game.mKeybindManager.mbStatePickKey)return 0;
+   for(var key:int=1;key<255;key++)if(game.mKeybindManager.method_31(key,game.CONTEXT_NORMAL)==Game.const_277&&game.mKeybindManager.method_907(key)==Game.const_277)return key;
+   return 0;
+  }
+  private static function PetPower(game:Game):PowerType {
+   var ent:Entity=game?game.clientEnt:null;
+   if(!ent||!ent.mEquipPet||!ent.mEquipPet.mPetType||!ent.mEquipPet.mPetType.var_1138)return null;
+   return class_14.powerTypesDict[ent.mEquipPet.mPetType.var_1138] as PowerType;
+  }
+  private static function PetReady(game:Game,power:PowerType):Boolean {
+   var ent:Entity=game.clientEnt;var combat:CombatState=ent.combatState;
+   if(!combat||!power||ent.entState==Entity.const_6||combat.var_724!=null)return false;
+   if(combat.mActivePower||combat.var_270||ent.InActiveCutScene())return false;
+   return game.mTimeThisTick>=uint(combat.var_114[power.powerID]);
+  }
+  private static function CheckPet(event:Event):void {
+   if(!autoPet)return;
+   var game:Game=CurrentGame();if(!game)return;
+   var combat:CombatState=game.clientEnt.combatState;
+   if(combat&&combat.var_724!=null){petBackoff=0;return;}
+   var power:PowerType=PetPower(game);if(!power||!PetReady(game,power))return;
+   var now:uint=uint(getTimer());
+   if(petBackoff&&uint(now-petPressedAt)<petBackoff)return;
+   var key:int=PetKey(game);if(!key)return;
+   petPressedAt=now;petBackoff=petBackoff?Math.min(petBackoff*2,60000):3000;petPresses++;
+   try{main.stage.dispatchEvent(new KeyboardEvent(KeyboardEvent.KEY_DOWN,true,false,0,key));}
+   finally{main.stage.dispatchEvent(new KeyboardEvent(KeyboardEvent.KEY_UP,true,false,0,key));}
+  }
+  public static function PetState():Object {
+   var game:Game=main&&main.var_523&&main.var_523.length==1?main.var_523[0]:null;
+   var power:PowerType=game&&game.gameState==Game.STATE_PLAY?PetPower(game):null;
+   var combat:CombatState=game&&game.clientEnt?game.clientEnt.combatState:null;
+   return {enabled:autoPet,pet:power?power.powerName:null,out:Boolean(combat&&combat.var_724!=null),
+    ready:Boolean(power&&PetReady(game,power)),key:game?PetKey(game):0,presses:petPresses,backoff:petBackoff};
   }
   public static function Mount():Boolean {
    if(!main||!main.stage||!main.var_523||main.var_523.length!=1)return false;

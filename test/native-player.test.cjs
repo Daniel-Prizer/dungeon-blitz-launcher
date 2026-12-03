@@ -57,7 +57,7 @@ test('Native resources reject custom servers before network or filesystem access
   ])
     await assert.rejects(prepare('missing-runtime', address), /official multiplayer/);
 });
-test('An unqualified client is rejected before adapters, cache or resource broker are opened', async () => {
+test('A client neither qualified nor fully covered by the feature contract is rejected before cache or broker', async () => {
   const prior = global.fetch,
     requests = [];
   try {
@@ -77,7 +77,7 @@ test('An unqualified client is rejected before adapters, cache or resource broke
     };
     await assert.rejects(
       prepare('nonexistent-runtime', 'https://dungeonblitzr.theminesa.studio/'),
-      /not been qualified/
+      /changed code the High FPS presentation relies on/
     );
     assert.equal(requests.length, 2);
     assert(requests.every((url) => url.startsWith('https://dungeonblitzr.theminesa.studio/')));

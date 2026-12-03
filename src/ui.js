@@ -184,6 +184,7 @@ function render(next) {
     !s.autorun || state.clientIntegration === false || state.audioIntegration === false;
   $('cursor-lock').checked = s.cursorLock;
   $('shift-mount').checked = s.shiftMount;
+  $('auto-pet').checked = s.autoPet;
   $('autorun').checked = s.autorun;
   $('autorun').disabled = state.clientIntegration === false || state.audioIntegration === false;
   $('shift-mount').disabled = state.clientIntegration === false || state.audioIntegration === false;
@@ -369,6 +370,7 @@ $('multiplayer-url').onclick = () => {
 };
 $('cursor-lock').onchange = () => edit({ cursorLock: $('cursor-lock').checked });
 $('shift-mount').onchange = () => edit({ shiftMount: $('shift-mount').checked });
+$('auto-pet').onchange = () => edit({ autoPet: $('auto-pet').checked });
 $('autorun').onchange = () => edit({ autorun: $('autorun').checked });
 $('game-renderer').onchange = () => edit({ gameRenderer: $('game-renderer').value });
 $('native-frame-cap').onchange = () => {

@@ -51,6 +51,52 @@ class Reader {
     return n;
   }
 }
+// Content-addressed identity of a pool entry, independent of its index (except
+// private namespaces, whose identity is their index).
+function semanticReference(pools) {
+  const refs = new Map();
+  const ref = (kind, id, depth = 0) => {
+    if (id === 0) return null;
+    if (depth > 16 || !Number.isInteger(id) || id < 0 || id >= pools[kind].length)
+      throw Error('Invalid pool reference');
+    const key = kind + ':' + id;
+    if (refs.has(key)) return refs.get(key);
+    const v = pools[kind][id];
+    let value = v;
+    if (kind === 'namespaces')
+      value = [v[0], ref('strings', v[1], depth + 1), v[0] === 5 ? id : null];
+    else if (kind === 'nsSets') value = v.map((x) => ref('namespaces', x, depth + 1));
+    else if (kind === 'multinames')
+      switch (v[0]) {
+        case 7:
+        case 13:
+          value = [v[0], ref('namespaces', v[1], depth + 1), ref('strings', v[2], depth + 1)];
+          break;
+        case 15:
+        case 16:
+          value = [v[0], ref('strings', v[1], depth + 1)];
+          break;
+        case 9:
+        case 14:
+          value = [v[0], ref('strings', v[1], depth + 1), ref('nsSets', v[2], depth + 1)];
+          break;
+        case 27:
+        case 28:
+          value = [v[0], ref('nsSets', v[1], depth + 1)];
+          break;
+        case 29:
+          value = [v[0], ...v.slice(1).map((x) => ref('multinames', x, depth + 1))];
+          break;
+      }
+    const result = crypto
+      .createHash('sha256')
+      .update(JSON.stringify([kind, value]))
+      .digest('hex');
+    refs.set(key, result);
+    return result;
+  };
+  return ref;
+}
 function readABC(bytes) {
   const r = new Reader(bytes);
   const version = r.take(4);
@@ -115,47 +161,7 @@ function readABC(bytes) {
     names.push(name || '');
   }
   const poolEnd = r.pos;
-  const refs = new Map();
-  const ref = (kind, id, depth = 0) => {
-    if (id === 0) return null;
-    if (depth > 16 || !Number.isInteger(id) || id < 0 || id >= pools[kind].length)
-      throw Error('Invalid pool reference');
-    const key = kind + ':' + id;
-    if (refs.has(key)) return refs.get(key);
-    const v = pools[kind][id];
-    let value = v;
-    if (kind === 'namespaces')
-      value = [v[0], ref('strings', v[1], depth + 1), v[0] === 5 ? id : null];
-    else if (kind === 'nsSets') value = v.map((x) => ref('namespaces', x, depth + 1));
-    else if (kind === 'multinames')
-      switch (v[0]) {
-        case 7:
-        case 13:
-          value = [v[0], ref('namespaces', v[1], depth + 1), ref('strings', v[2], depth + 1)];
-          break;
-        case 15:
-        case 16:
-          value = [v[0], ref('strings', v[1], depth + 1)];
-          break;
-        case 9:
-        case 14:
-          value = [v[0], ref('strings', v[1], depth + 1), ref('nsSets', v[2], depth + 1)];
-          break;
-        case 27:
-        case 28:
-          value = [v[0], ref('nsSets', v[1], depth + 1)];
-          break;
-        case 29:
-          value = [v[0], ...v.slice(1).map((x) => ref('multinames', x, depth + 1))];
-          break;
-      }
-    const result = crypto
-      .createHash('sha256')
-      .update(JSON.stringify([kind, value]))
-      .digest('hex');
-    refs.set(key, result);
-    return result;
-  };
+  const ref = semanticReference(pools);
   const mn = () => ref('multinames', r.u30()),
     str = () => ref('strings', r.u30());
   const constant = (index, kind) => {
@@ -213,7 +219,9 @@ function readABC(bytes) {
     if (id >= methodCount || methodNames.has(id)) throw Error('Ambiguous method identity');
     methodNames.set(id, name);
   };
-  function traits(owner) {
+  // Interface index: [trait name, owner + kind + type/signature identity, owner name].
+  const traitIndex = [];
+  function traits(owner, ownerKey) {
     const result = [];
     for (let n = r.count(); n > 0; n--) {
       const nameId = r.u30(),
@@ -247,12 +255,30 @@ function readABC(bytes) {
         for (let p = r.count(); p > 0; p--) ids.push(r.u30());
         entry.push(ids);
       }
+      if (ownerKey) {
+        const kind = attr & 15,
+          shape =
+            kind === 0 || kind === 6
+              ? entry[3]
+              : kind >= 1 && kind <= 3
+                ? methodDefs[entry[3]]?.slice(0, 2)
+                : null;
+        traitIndex.push([
+          name || '',
+          crypto
+            .createHash('sha256')
+            .update(JSON.stringify([ownerKey, entry[0], kind, shape]))
+            .digest('hex'),
+          owner || '',
+        ]);
+      }
       result.push(entry);
     }
     return result;
   }
   const classes = r.count(),
     classNames = [],
+    classKeys = [],
     instances = [],
     classDefs = [],
     scripts = [];
@@ -264,6 +290,7 @@ function readABC(bytes) {
       protectedName = flags & 8 ? ref('namespaces', r.u30()) : null,
       interfaces = [];
     classNames.push(name);
+    classKeys.push(ref('multinames', id));
     for (let p = r.count(); p > 0; p--) interfaces.push(mn());
     const init = r.u30();
     nameMethod(init, name + '.iinit');
@@ -274,16 +301,16 @@ function readABC(bytes) {
       protectedName,
       interfaces,
       init,
-      traits(name),
+      traits(name, classKeys[n] + ':i'),
     ]);
   }
   for (let n = 0; n < classes; n++) {
     const init = r.u30();
     nameMethod(init, classNames[n] + '.cinit');
-    classDefs.push([init, traits(classNames[n])]);
+    classDefs.push([init, traits(classNames[n], classKeys[n] + ':s')]);
   }
   for (let n = r.count(); n > 0; n--) {
-    scripts.push([r.u30(), traits(null)]);
+    scripts.push([r.u30(), traits(null, 'script')]);
   }
   // Hash semantic references rather than compiler-selected duplicate symbols.
   // Existing pool indices/values are checked separately before hook relocation.
@@ -324,7 +351,7 @@ function readABC(bytes) {
     });
   }
   if (r.pos !== r.end) throw Error('Trailing ABC bytes');
-  return { prefix, bodies, pools, poolEnd, interfaceContract, referenceHash: ref };
+  return { prefix, bodies, pools, poolEnd, interfaceContract, referenceHash: ref, traitIndex };
 }
 function readSWF(input) {
   if (
@@ -404,4 +431,13 @@ function encodePools(pools) {
   }
   return Buffer.concat(chunks);
 }
-module.exports = { readSWF, readABC, encodeTag, writeSWF, encodePools, integer, poolKinds };
+module.exports = {
+  readSWF,
+  readABC,
+  encodeTag,
+  writeSWF,
+  encodePools,
+  integer,
+  poolKinds,
+  semanticReference,
+};

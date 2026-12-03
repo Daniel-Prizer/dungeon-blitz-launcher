@@ -19,6 +19,17 @@ the native test entry points, which also prepare runtimes or launch game hosts.
 
 Native tests require the imported runtime and reviewed fixtures. Use the guarded inactive desktop, not the input desktop. Run camera, transition, native input/display, fullscreen and backdrop suites when those paths change. Inspect owned screenshots before claiming a visual pass. Test controls and counter-rate overrides must stay in disposable fixtures.
 
+## Live account checks
+
+`scripts/test-live.cjs` runs the dev launcher against the official server on the guarded inactive desktop and follows a JSON plan (`scripts/live-plans/`). Use only the dedicated test account; `BLITZ_LIVE_CREDENTIALS` points at its credentials file, which is never logged. `BLITZ_LIVE_PLAN` selects the plan and `BLITZ_PRIVATE_TIMEOUT_MS` extends the 240-second desktop limit. Captures and a log with the launcher state go to `.test-tools/live/<plan>/`.
+
+- `original-world.json`: sign in (or reuse the saved session), enter the world with widescreen, Shift mount and auto-pet, then walk.
+- `high-fps-world.json`: the same through High FPS, logging the player's FPS samples.
+
+High FPS has no test commands, so these plans post window messages to the player's own window through `.test-tools/WindowInput.exe` (`scripts/WindowInput.cs`, guarded to the test desktop and that process). winit asks for `WM_MOUSELEAVE` and the real cursor is never over the test window, so clicks are posted as one atomic move/press/release. Text is posted as `VK_PACKET` + `WM_CHAR`, which keeps symbols and capitals independent of the keyboard layout. Captures use the player's own window, because its swap chain is not part of the launcher window.
+
+Measured on the development PC (3 December client): Original with hardware acceleration renders at 60 FPS after the DirectComposition fix (it ran at 3–4 FPS on the test desktop with DirectComposition enabled). High FPS reaches the 240 cap on menus and 45–65 FPS in town at both 100% and 50% render resolution, so busy scenes are limited by script execution rather than the GPU.
+
 ## Independent fixtures
 
 A production-named game executable can trigger a running farmer's process guard. While another game/agent is active, use genuine independently packaged fixtures rather than renaming a production EXE. Never restart or close someone else's session for a test.
