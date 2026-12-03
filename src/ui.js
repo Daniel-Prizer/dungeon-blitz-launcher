@@ -206,7 +206,7 @@ function render(next) {
   $('renderer-hint').textContent = s.ownedSingleplayer
     ? 'Singleplayer uses Original Flash. This renderer preference is kept for multiplayer.'
     : s.gameRenderer === 'native'
-      ? 'GPU rendering with a separate sign-in profile. Game and animation timing are preserved. Reconnect after changing renderer.'
+      ? 'GPU rendering with a separate sign-in profile. Game and animation timing are preserved. Busy scenes can stay near 60 FPS and region changes load slower than Original. Reconnect after changing renderer.'
       : 'Original Flash rendering and sign-in profile. Reconnect after changing renderer.';
   $('native-performance').hidden = !nativeSelection;
   if (nativeSelection)

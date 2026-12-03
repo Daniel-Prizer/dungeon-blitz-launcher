@@ -50,8 +50,32 @@ async function probe(config) {
       '/p/cbp/sub/LevelsUnknown.swf',
       '/p/cbp/..%2FLevelsBT.swf',
       '/other/LevelsUnknown.swf',
+      '/p/art/grasp_hand.jpg',
+      '/p/art/sub/grasp_hand.png',
+      '/p/art/..%2Fgrasp_hand.png',
+      '/api/portrait',
     ])
       assert.equal(await read(pathname), 404, pathname);
+    // Public art PNGs the client loads by name (art/<name>.png) come from the
+    // selected origin; a name the origin does not publish is never served.
+    const art = await fetch(resources.brokerURL + '/p/art/grasp_hand.png', {
+      headers: { 'x-blitz-resource-token': resources.token },
+    });
+    assert.equal(art.status, 200);
+    assert.equal(art.headers.get('content-type'), 'image/png');
+    assert.equal(
+      Buffer.from(await art.arrayBuffer())
+        .subarray(1, 4)
+        .toString(),
+      'PNG'
+    );
+    assert.equal(await read('/p/art/NoSuchArtwork.png'), 502);
+    // Preparation records the origin's validators, so the next launch revalidates
+    // instead of downloading every library again.
+    const validators = JSON.parse(
+      fs.readFileSync(path.join(config.out, 'public-assets', 'validators.json'), 'utf8')
+    );
+    assert.equal(Object.keys(validators).length, resources.evidence.artwork.length);
     fs.writeFileSync(
       path.join(config.out, 'receipt.json'),
       JSON.stringify({

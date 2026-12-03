@@ -14,7 +14,7 @@ The optional multiplayer player renders the whole original scene on the GPU. Its
 
 Automatic movie timelines retain their effective 60/s ceiling; the requested movie rate, elapsed-time game step, timers and network code remain unchanged. Lowering rendering resolution reduces raster work without changing picture zoom or the gameplay viewport. Cap and resolution changes apply on Save.
 
-High FPS uses a separate sign-in profile. A client is admitted when it was qualified exactly or when every unit of the update-tolerant feature contract applies; otherwise Original is restored and the saved choice is kept. Artwork is fetched live from the selected origin on every start and cached by content hash, so routine artwork updates do not disable High FPS. Singleplayer retains its independent Original contract. The old retained-world GPU option is retired; its saved selection migrates to High FPS. Existing profiles remain on disk.
+High FPS uses a separate sign-in profile. A client is admitted when it was qualified exactly or when every unit of the update-tolerant feature contract applies; otherwise Original is restored and the saved choice is kept. Artwork is checked with the selected origin on every start and downloaded only when it changed (about 2 s instead of re-downloading 86 MB), so routine artwork updates do not disable High FPS. Singleplayer retains its independent Original contract. The old retained-world GPU option is retired; its saved selection migrates to High FPS. Existing profiles remain on disk.
 
 The tutorial keeps its authored 3:2 viewport so scripted targets and backgrounds align. Widescreen resumes after leaving the tutorial.
 
@@ -34,7 +34,7 @@ Master volume affects only the game process tree. Reviewed audio adapters add mu
 
 The game's own options (in-game Sound and Music volume, mute and chat toggles, the `dbSavedGameData` shared object) follow the player between Original and High FPS: before a multiplayer game starts, the newest valid copy is written to the other renderer's store. Sign-in data (`dbSavedData`), loopback singleplayer and IP hosts are never copied.
 
-The High FPS broker admits the reviewed public MP3 names alongside SWF artwork. Mixing clips the final sum once, preventing overflow when effects overlap. Cached ability artwork retains child filters and original icon colors.
+The High FPS broker admits the reviewed public MP3 names and the client's public `art/` PNGs alongside SWF artwork. Mixing clips the final sum once, preventing overflow when effects overlap. Cached ability artwork retains child filters and original icon colors.
 
 Rankings and approved external game links open in the default browser. Genuine game reload links retain their native behavior.
 
