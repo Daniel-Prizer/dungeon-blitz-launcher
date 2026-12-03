@@ -13,6 +13,9 @@ const source = path.join(root, '.test-tools/current-dec3/source.swf');
 // Minesa's 3 Dec afternoon build changed both the display and the audio-mix
 // hooked bodies; the recipe keeps a reviewed variant for each build.
 const later = path.join(root, '.test-tools/current-dec3b/source.swf');
+// The 3 Dec evening build (Sigil Store) binds two new artwork symbols in its
+// SymbolClass tag; that tag was reviewed and added to the recipe's bindings.
+const evening = path.join(root, '.test-tools/current-dec3c/source.swf');
 const contract = path.join(root, 'runtime/game/resources/adaptive-contract-current.json');
 const available = fs.existsSync(source) && fs.existsSync(contract);
 const load = (file = source) => ({
@@ -50,12 +53,39 @@ const units = (recipe) => recipe.units.map((unit) => unit.name);
 for (const [label, file] of [
   ['morning', source],
   ['afternoon', later],
+  ['evening', evening],
 ])
   test(
     `feature contract applies every unit to the 3 Dec ${label} client and changes only hooked bodies`,
     { skip: !available || !fs.existsSync(file) },
     () => checkComplete(load(file))
   );
+
+test(
+  'every SymbolClass tag of a client must be a reviewed binding',
+  { skip: !available || !fs.existsSync(evening) },
+  () => {
+    const { recipe } = load();
+    const tags = (file) =>
+      readSWF(fs.readFileSync(file))
+        .tags.filter((tag) => tag.type === 76)
+        .map((tag) => hash(tag.raw));
+    const [eveningTag] = tags(evening),
+      [morningTag] = tags(source);
+    assert.notEqual(eveningTag, morningTag);
+    assert(recipe.bindings.includes(eveningTag) && recipe.bindings.includes(morningTag));
+    // Without its reviewed tag the evening build is rejected whole; the earlier
+    // builds still apply, and the reverse holds too.
+    const without = (value) => ({
+      ...recipe,
+      bindings: recipe.bindings.filter((other) => other !== value),
+    });
+    assert.equal(adaptiveClient(fs.readFileSync(evening), without(eveningTag)), null);
+    assert(adaptiveClient(fs.readFileSync(source), without(eveningTag)));
+    assert.equal(adaptiveClient(fs.readFileSync(source), without(morningTag)), null);
+    assert.equal(adaptiveClient(fs.readFileSync(source), { ...recipe, bindings: [] }), null);
+  }
+);
 
 test(
   'one recipe holds a reviewed variant for each recent build of a changed body',

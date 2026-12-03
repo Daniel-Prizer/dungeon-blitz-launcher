@@ -9,8 +9,9 @@
 //   - the game traits (owner, name, kind, type/signature) our helpers and
 //     inserted instructions use.
 // A unit whose checks fail is left out and its methods stay original; the other
-// units still apply. Stage geometry, the main ABC lead, root bindings and the
-// absence of game-supplied Blitz helpers remain whole-client checks. Replacements
+// units still apply. Stage geometry, the main ABC lead, root bindings (each
+// SymbolClass tag must be a reviewed one) and the absence of game-supplied Blitz
+// helpers remain whole-client checks. Replacements
 // are build-reviewed deltas; nothing here scans or generates code.
 const crypto = require('crypto');
 const {
@@ -60,7 +61,9 @@ function validRecipe(recipe) {
     HEX.test(recipe.preambleHash) &&
     HEX.test(recipe.leadHash) &&
     Array.isArray(recipe.bindings) &&
+    recipe.bindings.length >= 1 &&
     recipe.bindings.length <= 16 &&
+    recipe.bindings.every((value) => HEX.test(value)) &&
     Array.isArray(recipe.helpers) &&
     recipe.helpers.length >= 1 &&
     recipe.helpers.length <= 8 &&
@@ -83,8 +86,12 @@ function patchFeatureClient(input, recipe, applyDelta) {
     const main = candidates[0],
       abc = main.abc;
     if (hash(main.lead) !== recipe.leadHash) return null;
-    const bindings = new Set(swf.tags.filter((tag) => tag.type === 76).map((tag) => hash(tag.raw)));
-    if (!recipe.bindings.every((value) => bindings.has(value))) return null;
+    // Every SymbolClass tag must be a reviewed one. A build that only binds new
+    // artwork symbols needs its tag reviewed and added; the root class binding
+    // can never change unnoticed.
+    const bindings = swf.tags.filter((tag) => tag.type === 76).map((tag) => hash(tag.raw));
+    if (!bindings.length || !bindings.every((value) => recipe.bindings.includes(value)))
+      return null;
     for (const tag of swf.tags)
       if (
         tag.abc &&

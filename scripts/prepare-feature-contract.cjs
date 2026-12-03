@@ -98,7 +98,21 @@ function multinameNames(abc) {
   return names;
 }
 
-function prepare(source, baseFile) {
+// SymbolClass entries ("id=Class") of one tag, for binding review.
+function symbolEntries(tag) {
+  const d = tag.data,
+    out = [];
+  let p = 2;
+  for (let i = d.readUInt16LE(0); i > 0; i--) {
+    const id = d.readUInt16LE(p),
+      end = d.indexOf(0, p + 2);
+    out.push(id + '=' + d.subarray(p + 2, end).toString());
+    p = end + 1;
+  }
+  return out;
+}
+
+function prepare(source, baseFile, reviewedBindings = []) {
   const dir = path.join(root, '.test-tools/feature-contract');
   fs.mkdirSync(dir, { recursive: true });
   const input = fs.readFileSync(source);
@@ -108,6 +122,23 @@ function prepare(source, baseFile) {
     abc = tag.abc;
   assert.equal(hash(swf.preamble), base.preambleHash, 'Stage geometry changed');
   assert.equal(hash(tag.lead), base.leadHash, 'Main ABC lead changed');
+  // Every SymbolClass tag must be reviewed: the base's, or one passed with
+  // --binding after checking that the root class entry is unchanged and the
+  // other entries bind only new artwork. Newest first, sixteen at most.
+  const added = [],
+    unreviewed = [];
+  for (const t of swf.tags.filter((t) => t.type === 76)) {
+    const value = hash(t.raw);
+    if (base.bindings.includes(value) || added.includes(value)) continue;
+    if (reviewedBindings.includes(value)) added.push(value);
+    else unreviewed.push(`${value}: ${symbolEntries(t).join(', ')}`);
+  }
+  if (unreviewed.length)
+    throw Error(
+      'Unreviewed SymbolClass tags; review them and re-run with --binding <hash>:\n' +
+        unreviewed.join('\n')
+    );
+  const bindings = [...added, ...base.bindings].slice(0, 16);
   const byName = new Map();
   for (const b of abc.bodies) byName.set(b.name, byName.has(b.name) ? null : b);
 
@@ -375,7 +406,7 @@ function prepare(source, baseFile) {
     sourceHash: hash(input),
     preambleHash: base.preambleHash,
     leadHash: base.leadHash,
-    bindings: base.bindings,
+    bindings,
     helpers: base.helpers,
     pools: Object.fromEntries(
       poolKinds.map((k) => [
@@ -475,16 +506,17 @@ if (require.main === module) {
     return values;
   };
   const helpers = take('--helper');
+  const reviewedBindings = take('--binding');
   const [base] = take('--base');
   const baseFile =
     base || (fs.existsSync(output) ? output : path.join(resources, 'adaptive-contract-nov13.json'));
   if (!args[0]) {
     console.error(
-      'usage: node scripts/prepare-feature-contract.cjs <client.swf> [--base <recipe>] [--helper BlitzInput ...]'
+      'usage: node scripts/prepare-feature-contract.cjs <client.swf> [--base <recipe>] [--binding <sha256> ...] [--helper BlitzInput ...]'
     );
     process.exit(2);
   }
-  let result = prepare(path.resolve(args[0]), baseFile);
+  let result = prepare(path.resolve(args[0]), baseFile, reviewedBindings);
   if (helpers.length) {
     compileHelpers(path.resolve(args[0]), output, helpers);
     // Recompute interface checks for the new helper code and re-verify.
