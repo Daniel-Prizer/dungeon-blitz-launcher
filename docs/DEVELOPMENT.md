@@ -53,7 +53,7 @@ Prettier formats JavaScript sources, scripts and tests. Pinned adapter JSON, bin
 ## Release
 
 1. Choose a semantic version and synchronize package.json, package-lock.json and src/legacy/package.json. Maintenance and documentation use a patch bump.
-2. Build and test in staging. Follow [the test matrix](TESTING.md) for affected paths.
+2. Build and test in staging. Follow [the test matrix](TESTING.md) for affected paths. Run `npm test` again after packaging: it regenerates adapters from the ActionScript sources, so a root checkout with older generated resources can pass tests that the release would fail.
 3. Run `npm run package`, `npm run release:sign` and `npm run installer` there. Verify the package, production fuses, signed updater and independent installer.
 4. Commit the reviewed source and push. Create a draft release targeting the full commit SHA, with the explicit Setup EXE, its checksum, portable ZIP, its checksum and signed update manifest.
 5. Download the draft assets, compare hashes and verify the pinned signature and manifest. Publish, then repeat the remote checks.

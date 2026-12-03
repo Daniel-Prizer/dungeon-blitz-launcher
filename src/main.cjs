@@ -213,6 +213,14 @@ async function startGame(settingsOverride = null, resume = null) {
       : (await singleplayer.stop(), null);
     if (closing || revision !== launchRevision) return;
     gameAddress = local?.url || settings.gameURL;
+    // The game's own options (sound/music volume, mute, toggles) follow the
+    // player between Original and High FPS; sign-in data stays separate.
+    if (!local)
+      require('./game-options-sync.cjs').syncGameOptions(
+        path.join(app.getPath('appData'), smoke ? 'BlitzBrowser-Game-Test' : 'BlitzBrowser-Game'),
+        path.join(app.getPath('userData'), 'native-player'),
+        gameAddress
+      );
     // Preserve the saved GPU choice when switching to the separately reviewed
     // local Flash client. Local GPU artwork has not been reviewed for parity.
     let Runtime = LegacyRuntime;

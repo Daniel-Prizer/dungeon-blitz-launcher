@@ -21,7 +21,7 @@ Native tests require the imported runtime and reviewed fixtures. Use the guarded
 
 ## Live account checks
 
-`scripts/test-live.cjs` runs the dev launcher against the official server on the guarded inactive desktop and follows a JSON plan (`scripts/live-plans/`). Use only the dedicated test account; `BLITZ_LIVE_CREDENTIALS` points at its credentials file, which is never logged. `BLITZ_LIVE_PLAN` selects the plan and `BLITZ_PRIVATE_TIMEOUT_MS` extends the 240-second desktop limit. Captures and a log with the launcher state go to `.test-tools/live/<plan>/`.
+`scripts/test-live.cjs` runs the dev launcher against the official server on the guarded inactive desktop and follows a JSON plan (`scripts/live-plans/`). Use only the dedicated test account; `BLITZ_LIVE_CREDENTIALS` points at its credentials file, which is never logged. `BLITZ_LIVE_PLAN` selects the plan and `BLITZ_PRIVATE_TIMEOUT_MS` extends the 240-second desktop limit. Captures and a log with the launcher state go to `.test-tools/live/<plan>/`. Game audio is muted (launcher volume 0) unless a plan sets `volume`, because tests share the PC's speakers.
 
 - `original-world.json`: sign in (or reuse the saved session), enter the world with widescreen, Shift mount and auto-pet, then walk.
 - `high-fps-world.json`: the same through High FPS, logging the player's FPS samples.

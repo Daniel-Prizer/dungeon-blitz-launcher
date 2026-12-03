@@ -32,6 +32,8 @@ The tutorial keeps its authored 3:2 viewport so scripted targets and backgrounds
 
 Master volume affects only the game process tree. Reviewed audio adapters add music, effects, UI and ambience levels without replacing the original fade logic. Unsupported clients retain master volume but disable category controls.
 
+The game's own options (in-game Sound and Music volume, mute and chat toggles, the `dbSavedGameData` shared object) follow the player between Original and High FPS: before a multiplayer game starts, the newest valid copy is written to the other renderer's store. Sign-in data (`dbSavedData`), loopback singleplayer and IP hosts are never copied.
+
 The High FPS broker admits the reviewed public MP3 names alongside SWF artwork. Mixing clips the final sum once, preventing overflow when effects overlap. Cached ability artwork retains child filters and original icon colors.
 
 Rankings and approved external game links open in the default browser. Genuine game reload links retain their native behavior.

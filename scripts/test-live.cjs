@@ -79,6 +79,8 @@ const secrets = () => {
     showFPS: false,
     cursorLock: false,
     autoUpdates: false,
+    // Silent unless a plan asks for sound: tests share the PC's speakers.
+    volume: 0,
     ...(plan.settings || {}),
   });
   await call('restart-game');
