@@ -16,6 +16,9 @@ const later = path.join(root, '.test-tools/current-dec3b/source.swf');
 // The 3 Dec evening build (Sigil Store) binds two new artwork symbols in its
 // SymbolClass tag; that tag was reviewed and added to the recipe's bindings.
 const evening = path.join(root, '.test-tools/current-dec3c/source.swf');
+// By 25 December Minesa had recompiled the sound manager, given the stage layout
+// a configurable scale ceiling and bound four status icons.
+const december = path.join(root, '.test-tools/current-dec25/source.swf');
 const contract = path.join(root, 'runtime/game/resources/adaptive-contract-current.json');
 const available = fs.existsSync(source) && fs.existsSync(contract);
 const load = (file = source) => ({
@@ -51,12 +54,13 @@ function mutate(input, name) {
 const units = (recipe) => recipe.units.map((unit) => unit.name);
 
 for (const [label, file] of [
-  ['morning', source],
-  ['afternoon', later],
-  ['evening', evening],
+  ['3 Dec morning', source],
+  ['3 Dec afternoon', later],
+  ['3 Dec evening', evening],
+  ['25 Dec', december],
 ])
   test(
-    `feature contract applies every unit to the 3 Dec ${label} client and changes only hooked bodies`,
+    `feature contract applies every unit to the ${label} client and changes only hooked bodies`,
     { skip: !available || !fs.existsSync(file) },
     () => checkComplete(load(file))
   );
@@ -104,6 +108,31 @@ test(
       assert.notEqual(bodyHash(source, name), bodyHash(later, name), name);
       for (const file of [source, later]) assert(hashes.includes(bodyHash(file, name)), name);
     }
+  }
+);
+
+test(
+  'the 25 Dec layout keeps the computed raster scale in place of the new ceiling',
+  { skip: !available || !fs.existsSync(evening) || !fs.existsSync(december) },
+  () => {
+    const layout = (file) => {
+      const { input, recipe } = load(file);
+      const body = (bytes) =>
+        main(readSWF(bytes)).abc.bodies.find((value) => value.name === 'Main.method_561').bytes;
+      return [body(input), body(adaptiveClient(input, recipe).bytes)];
+    };
+    const [before, after] = layout(december),
+      [previous] = layout(evening);
+    assert.notEqual(hash(before), hash(previous));
+    // dup, iftrue, pop, pushdouble 1.25, convert_d, then setlocal3 becomes pop.
+    const ceiling = Buffer.from('752a11030000292f1575', 'hex');
+    const at = before.indexOf(ceiling),
+      patched = after.indexOf(ceiling);
+    assert(at > 0 && before.indexOf(ceiling, at + 1) < 0);
+    assert.equal(before[at + ceiling.length], 0xd7);
+    assert.equal(after[patched + ceiling.length], 0x29);
+    // Four instructions restore the real stage size; nothing else grows.
+    assert.equal(after.length, before.length + 6);
   }
 );
 
@@ -191,7 +220,9 @@ test(
     // A body's referenced pool entry no longer matches its reviewed content.
     const pools = structuredClone(recipe);
     const owner = pools.units.find((unit) => unit.name === 'audio:Room.method_562');
-    const use = owner.edits[0].variants[0].uses[0];
+    const body = main(readSWF(input)).abc.bodies.find((b) => b.name === 'Room.method_562');
+    const { uses } = owner.edits[0].variants.find((v) => v.delta.inputHash === hash(body.bytes));
+    const use = uses[0];
     use[2] = use[2].replace(/^./, (c) => (c === '0' ? '1' : '0'));
     assert.deepEqual(
       adaptiveClient(input, pools).units,

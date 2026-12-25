@@ -50,6 +50,7 @@ function unitOf(name) {
 // Hook counts implied by the reviewed relocation records of each operation.
 function hookCount(name, references) {
   if (name === 'Game.method_1946') return references === 2 ? 1 : null;
+  if (name === 'Main.method_561') return references === 6 ? 1 : null;
   if (name === 'SoundManager.method_1017') return (references - 2) / 2;
   if (name.startsWith('SoundManager.')) return references / 2;
   if (AUDIO_OWNERS.test(name)) return references / 4;

@@ -3,7 +3,7 @@
 ## Requirements
 
 - Windows 10 or later, x64.
-- Node.js 24, npm and JDK 17 or later on PATH.
+- Node.js 24, npm and JDK 17 or later on PATH. On the development PC a portable JDK 21 is in `.test-tools/jdk-21`; put its `bin` first on PATH.
 - The Windows .NET Framework compiler used by the native helpers.
 - An official Dungeon Blitz R runtime for the initial local Flash import, or an existing complete hash-verified import.
 

@@ -8,6 +8,15 @@ That afternoon Minesa deployed a 1,288,465-byte client (`swf-5296ccbe980a`, SHA-
 
 That evening Minesa deployed a 1,332,982-byte client (`swf-e0d76e1e68a0`, SHA-256 `4baaf1f997092d4296e15f6c1b2aefb728a5896e9fc10fb40b2a57d57ce1deef`) with a Sigil Store. Every hooked body matches a reviewed variant and no guard changed; `Game.method_1946` is back to the morning body. Its SymbolClass tag (`2bc1fea4…149da`) keeps `0=DungeonBlitz` and adds `8=a_SigilStorePageLeft` and `13=a_SigilStorePageRight`. These are two 460-byte vector sprites whose classes live in a new 6-body DoABC tag, used by the new `SigilStorePages` helper tag. That tag was reviewed and added to the recipe's bindings. Before 0.34.5 the whole-client bindings check refused this build, so all 19 units were skipped and High FPS was refused.
 
+On 25 December both origins served a 1,401,137-byte client (`swf-dd03ecc28735`, SHA-256 `273c5f63dae4dac3859c6b662b3518e31114dcd8ad5956ac591561500167b7b4`), which 0.34.5 refused whole: its SymbolClass tag (`5cadb673…4cc8`) also binds `16=a_StatusIcon_Terrorize`, `19=a_StatusIcon_Electrocute`, `22=a_StatusIcon_HolyFire` and `25=a_StatusIcon_Hemorrhage`, four one-bitmap sprites with empty classes. No guard changed, and 13 hooked bodies did:
+
+- `Main.method_561` reads its raster-scale ceiling from `loaderInfo.parameters.maxOverallScale`, falling back to the old 1.25. The launcher still keeps the computed scale, now by dropping the ceiling's final store.
+- `SoundManager` was recompiled. Music plays at half volume, and a new Felbridge proximity mix runs at the end of the original tick, so the launcher's before/after-tick hooks cover it.
+- `ActivePower.method_243` and `CombatState.method_884` return early for `BalanceHooks.HideEffect`; `ActivePower.method_872` changed around the unhooked effect code.
+- `class_130.iinit`, `class_130.method_106`, `Room.method_1647` and `Room.method_562` differ only in constant-pool indices.
+
+Patch 0.34.6 adds a reviewed variant of each. `scripts/RebaseBuilder.java` now also rebases the layout method and instance constructors. The three 3 December builds stay supported.
+
 For 0.33.9, all 73 SWF assets were checked on both origins: 52 master-list assets and 21 level libraries. Four changed since 0.33.8: LevelsAC, LevelsLI07, LevelsNR and UI_4. Their original bytes are retained without launcher edits. Exact layouts and reusable recipes live in src/legacy. The local-client contract remains restricted to the selected loopback origin. Deployment evidence is not permission to accept future hashes. The retained-world GPU adapter is research only.
 
 The current upstream door-trigger correction, graphics recovery catches, map recovery and unrelated game methods must remain intact. The launcher does not change dungeon rejoining, loot awards, simulation or server behavior.
