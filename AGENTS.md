@@ -12,7 +12,7 @@
 ## Product behavior
 
 - This is a dedicated launcher, not a browser. Keep remote Node integration, general navigation/download APIs and external debugging ports disabled.
-- Settings remain drafts until Save. Discard, Close, Back and Escape do not apply edits. Save never reconnects; server/renderer changes use explicit Reconnect. Acceleration requires restart. Test 800×600 and 1440×900 with pinned heading/footer and keyboard tab navigation.
+- Settings remain drafts until Save. Discard, Close, Back and Escape do not apply edits. Save never reconnects; server changes use explicit Reconnect. Acceleration requires restart. Test 800×600 and 1440×900 with pinned heading/footer and keyboard tab navigation.
 - F11/the fullscreen button toggle fullscreen. Escape belongs to native game menus and can close local Settings/key capture. Preserve Alt+Tab/Alt+F4 and ordinary game focus/key cleanup. Leaving, closing and reconnecting have no confirmation.
 - The game window is attached to the shell. Keep own-process HTCLIENT handling and SWP_NOSIZE placement; verify native hit tests, viewport/raster/input alignment and DPI separately. Never subclass another process or change monitors/taskbar policy.
 - Cursor lock is opt-in, with the actual saved checkbox as its single state. Keep the menu reachable, the 12-DIP edge inset and release on Settings/blur/hide/minimize/close. Acknowledgements retain shortcut repeat/chord state; rebinding resets it. Original recoloring preserves cursor geometry/alpha and never edits system definitions.
@@ -27,11 +27,11 @@ Keep multiplayer and loopback singleplayer contracts independent. Native clocks,
 
 Follow [widescreen invariants](docs/WIDESCREEN.md) for camera rays, terrain reuse, original HUD vectors, authored map geometry, transitions, matte anchoring and backdrop limits. Do not invent playable terrain, widen vertically from overall room bounds, stretch panels or conceal missing world art. Frame/counter controls belong only in fixtures.
 
-High FPS uses the qualified native player. Keep presentation, automatic timelines and elapsed-time simulation on separate clocks. Count completed changing game renders separately from callbacks and scanout; a 1000 cap is not a throughput promise. Retained-world workers are research only. Preserve their collection budgets and shutdown guards when running those fixtures. The limited local module grammar must pass legacy bundle tests.
+The High FPS player was removed in 0.35.0 ([why](research/native-player/README.md)); do not bring it back without a whole-game world measurement that beats Flash. Retained-world workers are research only. Preserve their collection budgets and shutdown guards when running those fixtures. The limited local module grammar must pass legacy bundle tests.
 
 ## Singleplayer and updates
 
-- Import the owned server only from pinned immutable Git objects, excluding accounts/saves/environment/working changes. One locked world per profile, OS-assigned loopback ports and graceful persistence on shutdown. Manual local URLs remain external. Singleplayer uses Original and retains the multiplayer renderer preference.
+- Import the owned server only from pinned immutable Git objects, excluding accounts/saves/environment/working changes. One locked world per profile, OS-assigned loopback ports and graceful persistence on shutdown. Manual local URLs remain external. Singleplayer uses its own exact contract.
 - Keep code/dependencies in the secondary ASAR and static streamed content unpacked. Register every opened archive in INTEGRITY/ELECTRONASAR and test with exact production fuses, including a missing-entry negative control.
 - Follow [Security](SECURITY.md) for origin restrictions, sanitized child environments, bounded/authenticated pipes, signed updates and recorded-file cleanup. Never expose a private key or bypass signature/hash/path/extra-file/running-process checks. Use original-fs for physical update ASAR files and helper-local long-path I/O; reject incoming device paths and junctions.
 - Do not promote the projector prototype while persistence fails. Do not ship an unverified game runtime migration.

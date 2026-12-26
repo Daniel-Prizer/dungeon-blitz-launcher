@@ -4,6 +4,8 @@ const fs = require('node:fs'),
   http = require('node:http'),
   assert = require('node:assert/strict'),
   { chromium } = require('playwright'),
+  // Edge when installed, otherwise Playwright's own headless browser.
+  edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   { validSettings } = require('../src/policy.cjs');
 require('../research/gpu/background.cjs').lowerSelf();
 const root = path.resolve(__dirname, '..'),
@@ -48,7 +50,7 @@ const root = path.resolve(__dirname, '..'),
     const origin = 'http://127.0.0.1:' + server.address().port;
     browser = await chromium.launch({
       headless: true,
-      executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+      ...(fs.existsSync(edge) && { executablePath: edge }),
       args: ['--mute-audio'],
     });
     const page = await browser.newPage();
@@ -94,42 +96,30 @@ const root = path.resolve(__dirname, '..'),
     ]) {
       await page.setViewportSize(size);
       await page.goto(origin + '/index.html');
-      await page.locator('#game-renderer').selectOption('native');
-      await page.locator('#native-frame-cap').fill('360');
-      await page.locator('#native-frame-cap').press('Tab');
+      assert.equal(await page.locator('#game-renderer, #native-frame-cap').count(), 0);
+      await page.locator('#render-resolution').selectOption('0.75');
       assert.equal(
         await page.evaluate(() => fixtureCalls.filter((c) => c.name === 'save-settings').length),
         0
       );
       await page.locator('#discard').click();
-      assert.equal(await page.locator('#game-renderer').inputValue(), 'original');
-      assert.equal(await page.locator('#native-frame-cap').inputValue(), '240');
-      await page.locator('#game-renderer').selectOption('native');
-      await page.locator('#native-frame-cap').fill('360');
-      await page.locator('#native-frame-cap').press('Tab');
+      assert.equal(await page.locator('#render-resolution').inputValue(), '1');
+      await page.locator('#render-resolution').selectOption('0.75');
       await page.locator('#save-settings').click();
       await page.waitForFunction(() => document.querySelector('#save-settings').disabled);
       assert.equal(
         await page.evaluate(
-          () => fixtureCalls.findLast((c) => c.name === 'save-settings').value.nativeFrameCap
+          () => fixtureCalls.findLast((c) => c.name === 'save-settings').value.renderResolution
         ),
-        360
+        0.75
       );
       await page.locator('.advanced-options summary').click();
       await page.locator('#hardware-acceleration').uncheck();
-      assert.equal(await page.locator('#native-frame-cap').isDisabled(), true);
-      assert.equal(await page.locator('#native-frame-cap').inputValue(), '360');
       await page.locator('#discard').click();
-      assert.equal(await page.locator('#native-frame-cap').isEnabled(), true);
+      assert.equal(await page.locator('#hardware-acceleration').isChecked(), true);
       const footer = await page.locator('footer').boundingBox();
       assert(footer.y >= 0 && footer.y + footer.height <= size.height + 1);
       await page.screenshot({ path: path.join(out, `settings-${size.width}.png`) });
-      await page.locator('#game-renderer').selectOption('native');
-      assert.equal(await page.locator('#native-frame-cap').isEnabled(), true);
-      assert.equal(await page.locator('#native-frame-cap').inputValue(), '360');
-      assert.equal(await page.locator('#render-resolution').isEnabled(), true);
-      assert.match(await page.locator('#renderer-hint').textContent(), /separate sign-in profile/);
-      await page.screenshot({ path: path.join(out, `native-settings-${size.width}.png`) });
       await page.locator('#tab-crosshair').click();
       assert.equal(await page.locator('#crosshair-style').isEnabled(), true);
       await page.locator('#crosshair-style').selectOption('ring');
@@ -138,9 +128,6 @@ const root = path.resolve(__dirname, '..'),
       await page.locator('#discard').click();
       assert.equal(await page.locator('#crosshair-style').inputValue(), 'default');
       await page.locator('#tab-display').click();
-      assert.equal(await page.locator('#game-renderer').inputValue(), 'native');
-      assert.equal(await page.locator('#native-frame-cap').isEnabled(), true);
-      await page.locator('#game-renderer').selectOption('native');
       await page.locator('#tab-crosshair').click();
       await page.locator('#crosshair-style').selectOption('ring');
       await page.locator('#crosshair-size').selectOption('32');
@@ -149,19 +136,11 @@ const root = path.resolve(__dirname, '..'),
       await page.waitForFunction(() => document.querySelector('#save-settings').disabled);
       assert.equal(
         await page.evaluate(
-          () =>
-            fixtureCalls.findLast((c) => c.name === 'save-settings' && c.value.gameRenderer).value
-              .gameRenderer
-        ),
-        'native'
-      );
-      assert.equal(
-        await page.evaluate(
           () => fixtureCalls.findLast((c) => c.name === 'save-settings').value.crosshair.style
         ),
         'ring'
       );
-      await page.screenshot({ path: path.join(out, `native-crosshair-${size.width}.png`) });
+      await page.screenshot({ path: path.join(out, `crosshair-${size.width}.png`) });
       await page.locator('#tab-controls').click();
       await page.locator('.autorun-setting').scrollIntoViewIfNeeded();
       const saves = await page.evaluate(
@@ -259,12 +238,11 @@ const root = path.resolve(__dirname, '..'),
           viewports: [800, 1440],
           checks: [
             'Draft only before Save',
-            'Discard restores renderer/cap',
-            'Save records cap',
-            'Disabled graphics preserves cap',
+            'Discard restores the resolution',
+            'Save records the resolution',
+            'No renderer choice is offered',
             'Pinned footer remains visible',
-            '120 FPS selection remains a draft until Save and never reconnects automatically',
-            'Native crosshair supports draft, Discard and Save without restarting',
+            'Crosshair supports draft, Discard and Save without restarting',
             'Grouped autorun shortcut keeps capture, Discard and toggle-dependent disabling',
           ],
           checkedAt: new Date().toISOString(),

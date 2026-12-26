@@ -59,8 +59,6 @@ test('launcher defaults and validation discard obsolete browser settings', () =>
       'unlockKey',
       'gameZoom',
       'renderResolution',
-      'gameRenderer',
-      'nativeFrameCap',
       'gpuFrameCap',
       'showFPS',
       'experimentalWidescreen',
@@ -73,17 +71,16 @@ test('launcher defaults and validation discard obsolete browser settings', () =>
     ]
   );
   assert.equal(defaults.ownedSingleplayer, false);
-  assert.equal(
-    validSettings({ ownedSingleplayer: true, gameRenderer: 'gpu' }).ownedSingleplayer,
-    true
-  );
-  assert.equal(defaults.gameRenderer, 'original');
+  assert.equal(validSettings({ ownedSingleplayer: true }).ownedSingleplayer, true);
+  // High FPS was removed in 0.35.0: its saved choice falls back to the game's
+  // own renderer and the other preferences stay.
+  const retired = validSettings({ gameRenderer: 'native', nativeFrameCap: 360, volume: 60 });
+  assert(!('gameRenderer' in retired) && !('nativeFrameCap' in retired));
+  assert.equal(retired.volume, 60);
   assert.equal(defaults.gpuFrameCap, 1000);
-  assert.equal(validSettings({ gameRenderer: 'gpu', gpuFrameCap: 240 }).gpuFrameCap, 240);
+  assert.equal(validSettings({ gpuFrameCap: 240 }).gpuFrameCap, 240);
   for (const cap of [0, 14, 1001, 240.5, '240', NaN, Infinity, null])
     assert.equal(validSettings({ gpuFrameCap: cap }).gpuFrameCap, 1000);
-  for (const mode of ['web', 'ruffle', 'file:///x', {}, null])
-    assert.equal(validSettings({ gameRenderer: mode }).gameRenderer, 'original');
   assert.equal(defaults.shiftMount, false);
   assert.equal(validSettings({ shiftMount: true }).shiftMount, true);
   assert.equal(defaults.autoPet, false);
@@ -172,7 +169,6 @@ test('migration and atomic persistence retain game preferences without browser d
     old.data.settings.audioMix = { player: 23, music: 0, environment: 44, creatures: 100 };
     old.save();
     old.data.settings.renderResolution = 0.75;
-    old.data.settings.gameRenderer = 'native';
     old.data.settings.gpuFrameCap = 360;
     old.save();
     old.data.settings.showFPS = true;

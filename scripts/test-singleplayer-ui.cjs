@@ -26,7 +26,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       JSON.stringify({
         settings: require('../src/policy.cjs').validSettings({
           autoUpdates: false,
-          gameRenderer: 'gpu',
         }),
       })
     );
@@ -50,7 +49,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.locator('#save-settings').click();
     assert.equal((await call('state')).settings.ownedSingleplayer, true);
     assert.equal((await call('state')).singleplayer.phase, 'stopped');
-    assert.equal((await call('state')).settings.gameRenderer, 'gpu');
     await call('restart-game');
     for (let i = 0; i < 150; i++) {
       const s = await call('state');
@@ -63,10 +61,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     assert.equal(running.pendingURL, false);
     assert.notEqual(running.gameURL, 'http://localhost:8000/');
     assert(await app.evaluate(() => !!global.surface.options.singleplayerPorts));
-    await call('settings');
-    await page.getByRole('tab', { name: 'Display', exact: true }).click();
-    await page.screenshot({ path: path.join(out, 'singleplayer-renderer.png') });
-    assert.match(await page.locator('#gpu-status').innerText(), /preference is kept/);
     await call('restart-game');
     await wait(500);
     assert.equal(
@@ -87,12 +81,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 80 && (await call('state')).singleplayer.phase !== 'stopped'; i++)
       await wait(100);
     assert.equal((await call('state')).singleplayer.phase, 'stopped');
-    assert.equal((await call('state')).settings.gameRenderer, 'gpu');
     await app.evaluate(() => global.__blitzTest.shutdown());
     app = null;
     console.log(
-      'PASS real shell draft/save/reconnect, utility startup/shutdown, original fallback and preserved GPU preference: ' +
-        out
+      'PASS real shell draft/save/reconnect, utility startup/shutdown and world reuse: ' + out
     );
   } finally {
     if (app) {

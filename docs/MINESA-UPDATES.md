@@ -67,15 +67,15 @@ The original reusable recipe derives from the reviewed October 11 source, SHA-25
 
 ## Presentation contracts
 
-| Area | Required invariant |
-| --- | --- |
-| Camera | Preserve floor rays, collision boundaries, smoothing and scripted/frozen paths. Centered follow changes only two reviewed horizontal clamp ranges; a missed side floor ray cannot beat a valid player-floor sample. |
-| Transition/canvas | Preserve native allocation limits, catches and recovery. Keep the same frame through Login/None/Transfer, including a pending second Game. |
-| Map | Raster, hit polygons and highlights use the authored 1152-pixel panel width. Redraw presentation without changing simulation clocks. |
-| Terrain | Retain original tile sizes, budgets and clock behavior. Six even half-tile columns and the protected visible/prefetch ring prevent reuse gaps. |
-| Backdrops | The class_82.method_193 hook bounds cache density while retaining 4,194,304-pixel/8191-side limits, inverse display size and allocation exceptions. Never invent replacement artwork. |
-| HUD/menus | Keep shared world roots fixed. Anchor individual screens, mixed utility children and full-view passive mattes. Preserve twip rounding, native vector corners and bitmap budgets. |
-| Input/audio | Retain original keymaps, native handlers, fades, packets and gameplay methods. Helpers use only reviewed own-stage bindings and sound contexts. |
+| Area              | Required invariant                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Camera            | Preserve floor rays, collision boundaries, smoothing and scripted/frozen paths. Centered follow changes only two reviewed horizontal clamp ranges; a missed side floor ray cannot beat a valid player-floor sample. |
+| Transition/canvas | Preserve native allocation limits, catches and recovery. Keep the same frame through Login/None/Transfer, including a pending second Game.                                                                          |
+| Map               | Raster, hit polygons and highlights use the authored 1152-pixel panel width. Redraw presentation without changing simulation clocks.                                                                                |
+| Terrain           | Retain original tile sizes, budgets and clock behavior. Six even half-tile columns and the protected visible/prefetch ring prevent reuse gaps.                                                                      |
+| Backdrops         | The class_82.method_193 hook bounds cache density while retaining 4,194,304-pixel/8191-side limits, inverse display size and allocation exceptions. Never invent replacement artwork.                               |
+| HUD/menus         | Keep shared world roots fixed. Anchor individual screens, mixed utility children and full-view passive mattes. Preserve twip rounding, native vector corners and bitmap budgets.                                    |
+| Input/audio       | Retain original keymaps, native handlers, fades, packets and gameplay methods. Helpers use only reviewed own-stage bindings and sound contexts.                                                                     |
 
 ## Verify and release
 
@@ -85,11 +85,9 @@ For a release, synchronize versions, package in staging, retain production integ
 
 Historical review notes remain in Git at the corresponding release tags.
 
-## High FPS admission
+## Earlier admission reviews
 
-High FPS admits a client that was qualified exactly, or one where every unit of the feature contract applies. Artwork is revalidated with the official origin on every start (ETag/Last-Modified) and cached by content hash, so a same-path deployment is never hidden. Changed or new artwork is served as published and recorded as unreviewed in the evidence; it is not rejected. Level libraries that move or appear after review are fetched from the same origin on demand (bounded `/p/<rev>/<name>.swf` paths, 16 MB each). Public MP3s keep a separate exact-name allowlist and bounded, format-checked cache. The player accepts only its own command set; the launcher never sends it Original-only commands such as `auto-pet`.
-
-Before 0.34.0, admission required exact client and artwork hashes, so every daily build turned High FPS off until a new release shipped. The 13 November client remains qualified exactly. Exact admission also pins the enhanced output, which includes launcher-owned classes: 0.34.0's auto-pet changed only `BlitzInput`, so 0.34.1 re-pins the seven qualified builds with local sources after confirming every game tag is byte-identical (13 November enhanced SHA-256 is now `b604c2ee20c696624798bd82ff7d453ef196dd51ecb346c50ff47f17de8168c7`). The other qualified builds keep their 0.33.9 pins and are admitted only when the feature contract covers them.
+High FPS was removed in 0.35.0, so its admission rules no longer apply; [research/native-player](../research/native-player/README.md) keeps the reasons and measurements. The reviews below also cover the Flash adapter and stay as the record of what each client update changed.
 
 The 0.31.2 compatibility update preserves Minesa's TouchBridge retention cleanup and new ScreenRepaint helper. That deployment prepends a three-instruction UI repaint call and adds its helper tag; the other 3,775 main method bodies and existing non-main tags are byte-identical to the preceding client. Review covered raw instructions, branches and both helper Error catches. The complete adapter retains the helper and its call. See the [deployment review](../research/native-player/deployments/2026-10-22.json).
 

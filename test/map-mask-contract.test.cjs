@@ -38,7 +38,7 @@ test(
     for (const t of before.tags) if (t !== tag) assert(after.tags.some((p) => p.raw.equals(t.raw)));
     assert.equal(
       hash(patchAdaptiveClient(fs.readFileSync(prior), recipe)),
-      require('../src/native-player-admission.json').enhanced[hash(fs.readFileSync(prior))]
+      'a310d11bdc1f9e03626bcb9076416a6d854809a55ce78d9ab5c0d638de9c7716'
     );
     const damaged = Buffer.from(body.bytes);
     damaged[body.codeOffset] ^= 1;

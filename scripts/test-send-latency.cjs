@@ -125,7 +125,6 @@ async function run() {
       page.evaluate(([n, v]) => window.blitz.action(n, v), [name, value]);
     await call('save-settings', {
       gameURL: `http://127.0.0.1:${web.address().port}/`,
-      gameRenderer: 'original',
       autoUpdates: false,
       volume: 0,
     });

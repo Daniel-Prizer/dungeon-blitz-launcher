@@ -305,12 +305,7 @@ test(
       );
     const legacy = fs.readFileSync(path.join(root, 'src/legacy/main.cjs'), 'utf8');
     assert.match(legacy, /BlitzSetAutoPet/);
-    // The High FPS player rejects unknown commands, so the launcher only sends
-    // auto-pet to the Original host.
     const runtime = fs.readFileSync(path.join(root, 'src/legacy-runtime.cjs'), 'utf8');
-    assert.match(
-      runtime,
-      /!this\.nativePlayer &&\s*!this\.modern &&\s*\(!previous \|\| previous\.autoPet/
-    );
+    assert.match(runtime, /type: 'auto-pet', value: this\.settings\.autoPet/);
   }
 );

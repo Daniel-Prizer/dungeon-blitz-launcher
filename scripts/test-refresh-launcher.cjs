@@ -50,7 +50,6 @@ async function run(config) {
   fs.mkdirSync(profile);
   const settings = require(path.join(config.root, 'src/policy.cjs')).validSettings({
     gameURL: `http://localhost:${server.address().port}/`,
-    gameRenderer: 'original',
     autoUpdates: false,
     renderResolution: 0.75,
     gameZoom: 1.25,

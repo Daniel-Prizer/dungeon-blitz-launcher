@@ -1,5 +1,7 @@
 # Native player
 
+> **Removed in 0.35.0 (26 December 2026).** The player reached its cap on menus but only 45–65 FPS in the game world, where Flash with hardware acceleration holds 60: Ruffle runs the game's scripts more slowly than Flash does, and lower resolution did not help. It also needed a second sign-in, cost 87 MB of artwork per profile and lacked the Flash-only helpers. The source is in Git up to tag `v0.34.7`. This folder stays because the deployment reviews are linked from the update history. Anything below describes the removed version.
+
 High FPS uses Ruffle v0.7.1 at `89a7049965f3090e706265670df309a5128233ac`, with the accompanying patch. Original Flash remains the default and fallback.
 
 The patch adds class-only placement and inherited-symbol handling, non-mutating `Graphics.readGraphicsData`, separate presentation/timeline clocks, and the restricted launcher bridge/resource policy. The bridge applies custom cursors, density and caps on Save and restores settings when Game changes. It does not replay input actions. Private fixture controls require an inactive desktop and are absent from the production child environment. No game-account state belongs here.

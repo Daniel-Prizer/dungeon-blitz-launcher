@@ -27,7 +27,6 @@ class LegacyRuntime extends EventEmitter {
     this.test = test;
     this.privateDesktop = privateDesktop;
     this.modern = options.modern === true;
-    this.nativePlayer = !!options.nativePlayer;
     this.audioIntegration = false;
     this.layoutRevision = 0;
     this.appliedLayoutRevision = 0;
@@ -35,11 +34,7 @@ class LegacyRuntime extends EventEmitter {
     this.activationRechecks = 0;
     const executable = path.join(
       root,
-      this.nativePlayer
-        ? 'native-player/BlitzNativePlayer.exe'
-        : options.modern
-          ? 'modern/BlitzGpuHost.exe'
-          : 'game/BlitzGame.exe'
+      options.modern ? 'modern/BlitzGpuHost.exe' : 'game/BlitzGame.exe'
     );
     const log = (message) => {
       try {
@@ -60,56 +55,6 @@ class LegacyRuntime extends EventEmitter {
     if (require('./legacy/singleplayer-network.cjs').ports(options.singleplayerPorts))
       env.BLITZ_SINGLEPLAYER_PORTS = JSON.stringify(options.singleplayerPorts);
     env.BLITZ_GAME_ACCELERATION = hardwareAcceleration === false ? '0' : '1';
-    let nativeArguments = [];
-    if (this.nativePlayer) {
-      const native = options.nativePlayer,
-        profile = native.profile;
-      const config = path.join(profile, 'config');
-      fs.mkdirSync(config, { recursive: true });
-      const preferences = path.join(config, 'preferences.toml');
-      if (!fs.existsSync(preferences))
-        fs.writeFileSync(preferences, 'enable_openh264 = false\n', { flag: 'wx' });
-      Object.assign(env, {
-        BLITZ_NATIVE_PLAYER: '120',
-        BLITZ_NATIVE_TCP: '1',
-        BLITZ_NATIVE_TCP_HOST: native.tcpHost,
-        BLITZ_NATIVE_RESOURCE_BROKER: native.brokerURL,
-        BLITZ_NATIVE_RESOURCE_ORIGIN: native.origin,
-        BLITZ_NATIVE_RESOURCE_TOKEN: native.token,
-        RUST_LOG: test && process.env.BLITZ_TEST_RUST_LOG ? process.env.BLITZ_TEST_RUST_LOG : 'off',
-      });
-      nativeArguments = [
-        '--no-gui',
-        '--graphics',
-        'dx12',
-        '--width',
-        '1280',
-        '--height',
-        '720',
-        '--frame-rate',
-        String(validSettings({ nativeFrameCap: options.nativeFrameCap }).nativeFrameCap),
-        '--volume',
-        '1',
-        '--storage',
-        'disk',
-        '--dummy-external-interface',
-        '--config',
-        config,
-        '--cache-directory',
-        path.join(profile, 'cache'),
-        '--save-directory',
-        path.join(profile, 'saves'),
-        '--tcp-connections',
-        'deny',
-        '--open-url-mode',
-        'deny',
-        '--filesystem-access-mode',
-        'deny',
-        '--spoof-url',
-        native.sourceURL,
-        native.movieURL,
-      ];
-    }
     if (options.modern && typeof options.config === 'string') env.BLITZ_GPU_CONFIG = options.config;
     if (options.nativeGpu === true) {
       env.BLITZ_NATIVE_GPU = '1';
@@ -138,11 +83,7 @@ class LegacyRuntime extends EventEmitter {
           return;
         }
         if (event.type === 'ready') {
-          log(
-            event.native
-              ? `Game runtime ready: ${event.native}`
-              : `Game runtime ready: Electron ${event.electron}, Chromium ${event.chromium}`
-          );
+          log(`Game runtime ready: Electron ${event.electron}, Chromium ${event.chromium}`);
           if (!/^\d+$/.test(event.hwnd)) return;
           this.gameWindow = event.hwnd;
           // Hidden tests never create, raise, focus or reparent desktop windows.
@@ -248,7 +189,7 @@ class LegacyRuntime extends EventEmitter {
         this.server.close();
         return;
       }
-      this.child = spawn(executable, nativeArguments, {
+      this.child = spawn(executable, [], {
         stdio: ['ignore', 'ignore', 'pipe'],
         windowsHide: true,
         env,
@@ -285,11 +226,6 @@ class LegacyRuntime extends EventEmitter {
       this.send({ type: 'zoom', value: this.settings.gameZoom });
     if (!previous || previous.renderResolution !== this.settings.renderResolution)
       this.send({ type: 'render-resolution', value: this.settings.renderResolution });
-    if (
-      this.nativePlayer &&
-      (!previous || previous.nativeFrameCap !== this.settings.nativeFrameCap)
-    )
-      this.send({ type: 'frame-cap', value: this.settings.nativeFrameCap });
     if (!previous || previous.showFPS !== this.settings.showFPS)
       this.send({ type: 'show-fps', value: this.settings.showFPS });
     if (!previous || previous.experimentalWidescreen !== this.settings.experimentalWidescreen)
@@ -300,12 +236,7 @@ class LegacyRuntime extends EventEmitter {
       this.send({ type: 'centered-camera', value: this.settings.centeredCamera });
     if (!previous || previous.shiftMount !== this.settings.shiftMount)
       this.send({ type: 'shift-mount', value: this.settings.shiftMount });
-    // The High FPS player accepts only its own reviewed command set.
-    if (
-      !this.nativePlayer &&
-      !this.modern &&
-      (!previous || previous.autoPet !== this.settings.autoPet)
-    )
+    if (!this.modern && (!previous || previous.autoPet !== this.settings.autoPet))
       this.send({ type: 'auto-pet', value: this.settings.autoPet });
     if (
       !previous ||
@@ -343,7 +274,7 @@ class LegacyRuntime extends EventEmitter {
   send(command) {
     if (this.closed) return;
     if (
-      (this.modern || this.nativePlayer) &&
+      this.modern &&
       command.type === 'visibility' &&
       command.value === true &&
       !this.hostAttached

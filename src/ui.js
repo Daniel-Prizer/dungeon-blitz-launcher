@@ -114,7 +114,6 @@ function render(next) {
   const entering = state.modal === 'settings' && !settingsOpen;
   if (entering || state.modal !== 'settings') edits = {};
   const s = draft();
-  const nativeSelection = s.gameRenderer === 'native' && !s.ownedSingleplayer;
   document.body.classList.toggle('fullscreen', state.fullscreen);
   $('change-character').disabled = state.loading || !!state.error;
   $('waiting-text').textContent = state.error || 'Opening Dungeon Blitz…';
@@ -137,9 +136,6 @@ function render(next) {
     $('hardware-acceleration').checked = s.hardwareAcceleration;
     $('keep-awake').checked = s.keepGameAwake;
     $('render-resolution').value = s.renderResolution;
-    $('game-renderer').value = s.gameRenderer;
-    if (document.activeElement !== $('native-frame-cap'))
-      $('native-frame-cap').value = s.nativeFrameCap;
     $('show-fps').checked = s.showFPS;
     $('experimental-widescreen').checked = s.experimentalWidescreen;
     $('centered-hotbar').checked = s.centeredHotbar;
@@ -202,22 +198,6 @@ function render(next) {
   $('render-resolution').disabled =
     state.clientIntegration === false || state.audioIntegration === false;
   $('resolution-hint').textContent = 'Lower detail draws fewer pixels and looks softer.';
-  $('native-frame-cap').disabled = !nativeSelection || !s.hardwareAcceleration;
-  $('renderer-hint').textContent = s.ownedSingleplayer
-    ? 'Singleplayer uses Original Flash. This renderer preference is kept for multiplayer.'
-    : s.gameRenderer === 'native'
-      ? 'GPU rendering with a separate sign-in profile. Game and animation timing are preserved. Busy scenes can stay near 60 FPS and region changes load slower than Original. Reconnect after changing renderer.'
-      : 'Original Flash rendering and sign-in profile. Reconnect after changing renderer.';
-  $('native-performance').hidden = !nativeSelection;
-  if (nativeSelection)
-    $('native-status').textContent =
-      state.native?.reason ||
-      (state.native?.renderFPS
-        ? `${Math.round(state.native.renderFPS)} FPS · average ${Math.round(state.native.averageFPS || state.native.renderFPS)} · ${Math.round(state.native.lowFPS || state.native.renderFPS)}–${Math.round(state.native.highFPS || state.native.renderFPS)} over ${Math.round(state.native.sampleSeconds || 1)}s · cap ${state.native.cap}. Completed game renders; monitor scanout is separate.`
-        : `Cap ${s.nativeFrameCap}. Performance depends on the scene and hardware; initial artwork loading can take longer.`);
-  $('fps-hint').textContent = nativeSelection
-    ? 'Completed game renders and a 30-second range, in the gray margin.'
-    : 'Current FPS and 30-second low / high averages, in the gray margin.';
   $('show-fps').disabled = state.clientIntegration === false || state.audioIntegration === false;
   $('experimental-widescreen').disabled =
     state.clientIntegration === false || state.audioIntegration === false;
@@ -372,15 +352,6 @@ $('cursor-lock').onchange = () => edit({ cursorLock: $('cursor-lock').checked })
 $('shift-mount').onchange = () => edit({ shiftMount: $('shift-mount').checked });
 $('auto-pet').onchange = () => edit({ autoPet: $('auto-pet').checked });
 $('autorun').onchange = () => edit({ autorun: $('autorun').checked });
-$('game-renderer').onchange = () => edit({ gameRenderer: $('game-renderer').value });
-$('native-frame-cap').onchange = () => {
-  const value = Number($('native-frame-cap').value);
-  if (!Number.isInteger(value) || value < 30 || value > 1000) {
-    feedback('Choose a whole frame cap from 30 to 1000.', true);
-    return;
-  }
-  edit({ nativeFrameCap: value });
-};
 function keyHint(id) {
   return id === 'autorun-key' ? 'autorun-key-hint' : 'shortcut-hint';
 }

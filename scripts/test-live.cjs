@@ -4,15 +4,12 @@
 // key, hold, states). Only the dedicated test account may be used; its credentials
 // are read from BLITZ_LIVE_CREDENTIALS ({"login","password"}) and sent as key input
 // only, never logged or written.
-//   set BLITZ_LIVE_PLAN=<absolute path>\scripts\live-plans\high-fps-world.json
+//   set BLITZ_LIVE_PLAN=<absolute path>\scripts\live-plans\original-world.json
 //   set BLITZ_PRIVATE_TIMEOUT_MS=180000
 //   .test-tools\PrivateDesktop.exe <node.exe> <absolute path>\scripts\test-live.cjs
-// Original uses the launcher's test-input command. High FPS has no test commands, so
-// plans with "nativeInput" post window messages to the player's own HWND through
-// .test-tools/WindowInput.exe (scripts/WindowInput.cs). Results go to .test-tools/live/<name>/.
+// Results go to .test-tools/live/<name>/.
 const fs = require('node:fs'),
-  path = require('node:path'),
-  { spawn, execFileSync } = require('node:child_process');
+  path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const desktop = process.env.BLITZ_PRIVATE_DESKTOP;
 if (!desktop || !desktop.startsWith('BlitzTest-'))
@@ -25,23 +22,6 @@ const logFile = path.join(out, 'log.txt');
 const log = (...a) =>
   fs.appendFileSync(logFile, new Date().toISOString() + ' ' + a.join(' ') + '\n');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const tool = (name) => {
-  const exe = path.join(root, '.test-tools', name + '.exe');
-  if (!fs.existsSync(exe))
-    execFileSync(
-      'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe',
-      [
-        '/nologo',
-        '/target:exe',
-        '/platform:x64',
-        '/reference:System.Drawing.dll',
-        '/out:' + exe,
-        path.join(__dirname, name + '.cs'),
-      ],
-      { windowsHide: true }
-    );
-  return exe;
-};
 const secrets = () => {
   const file = process.env.BLITZ_LIVE_CREDENTIALS;
   if (!file) throw Error('Set BLITZ_LIVE_CREDENTIALS to the test account file.');
@@ -73,7 +53,6 @@ const secrets = () => {
   );
   await call('save-settings', {
     gameURL: 'https://dungeonblitzr.theminesa.studio/',
-    gameRenderer: 'original',
     gameZoom: 1,
     renderResolution: 1,
     showFPS: false,
@@ -86,51 +65,7 @@ const secrets = () => {
   await call('restart-game');
   log('started', JSON.stringify(plan.settings || {}));
 
-  let poster = null;
-  const pending = [];
-  const VK = {
-    End: 0x23,
-    Home: 0x24,
-    Backspace: 0x08,
-    Enter: 0x0d,
-    Escape: 0x1b,
-    Tab: 0x09,
-    Space: 0x20,
-    Shift: 0x10,
-    Left: 0x25,
-    Up: 0x26,
-    Right: 0x27,
-    Down: 0x28,
-  };
-  const vk = (k) => VK[k] || (/^[a-z0-9]$/i.test(k) ? k.toUpperCase().charCodeAt(0) : 0);
-  const post = async (line) => {
-    if (!poster) {
-      const [hwnd, pid] = await app.evaluate(() => {
-        const g = global.__blitzTest.runtime();
-        return [g?.gameWindow, g?.child?.pid];
-      });
-      if (!hwnd || !pid) throw Error('High FPS window is not ready');
-      poster = spawn(tool('WindowInput'), [hwnd, String(pid)], {
-        stdio: ['pipe', 'pipe', 'ignore'],
-        windowsHide: true,
-      });
-      poster.stdout.on('data', (d) => {
-        for (const _ of String(d).match(/^ok/gm) || []) pending.shift()?.();
-      });
-      poster.on('exit', (code) => log('input tool exit', code));
-    }
-    await new Promise((r) => {
-      pending.push(r);
-      poster.stdin.write(line + '\n');
-    });
-  };
-  const input = (i) => {
-    if (!plan.nativeInput) return cmd({ type: 'test-input', input: i });
-    if (i.type === 'keyDown') return post(`keydown ${vk(i.keyCode)}`);
-    if (i.type === 'keyUp') return post(`keyup ${vk(i.keyCode)}`);
-    if (i.type === 'char') return post(`unicode ${i.keyCode}`);
-    throw Error('Unsupported High FPS input ' + i.type);
-  };
+  const input = (i) => cmd({ type: 'test-input', input: i });
   const key = async (k) => {
     await input({ type: 'keyDown', keyCode: k });
     await wait(40);
@@ -143,8 +78,6 @@ const secrets = () => {
     }
   };
   const click = async ([x, y]) => {
-    // winit tracks WM_MOUSELEAVE, so High FPS clicks are posted as one atomic sequence.
-    if (plan.nativeInput) return post(`click ${x} ${y}`);
     await input({ type: 'mouseMove', x, y });
     await wait(30);
     await input({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
@@ -154,22 +87,8 @@ const secrets = () => {
   let shot = 0;
   const capture = async (name) => {
     const file = path.join(out, `${String(++shot).padStart(3, '0')}-${name}.png`);
-    if (plan.nativeInput) {
-      // The High FPS swap chain is not part of the launcher window; capture the
-      // player's own HWND.
-      const [hwnd, pid] = await app.evaluate(() => {
-        const g = global.__blitzTest.runtime();
-        return [g?.gameWindow, g?.child?.pid];
-      });
-      try {
-        execFileSync(tool('WindowCapture'), [hwnd, String(pid), file], { timeout: 15000 });
-      } catch (e) {
-        log('capture failed', e.status);
-      }
-    } else {
-      await cmd({ type: 'capture', path: file });
-      for (let i = 0; i < 50 && !fs.existsSync(file); i++) await wait(100);
-    }
+    await cmd({ type: 'capture', path: file });
+    for (let i = 0; i < 50 && !fs.existsSync(file); i++) await wait(100);
     const state = await app.evaluate(() => {
       const v = global.__blitzTest.state();
       return {
@@ -235,7 +154,6 @@ const secrets = () => {
   try {
     await app.evaluate(() => global.__blitzTest.shutdown());
   } catch {}
-  poster?.stdin.end();
   await wait(1500);
   process.exit(0);
 })().catch((e) => {
