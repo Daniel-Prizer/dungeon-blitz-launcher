@@ -31,6 +31,8 @@ public static class LongPathFile {
  public static void Move(string a,string b){System.IO.File.Move(LongPathIO.IO(a),LongPathIO.IO(b));}
  public static void Replace(string a,string b,string backup,bool ignore=false){System.IO.File.Replace(LongPathIO.IO(a),LongPathIO.IO(b),LongPathIO.IO(backup),ignore);}
  public static void Delete(string p){System.IO.File.Delete(LongPathIO.IO(p));}
+ // Setup keeps the read-only mark of the imported Flash plugin.
+ public static void DeleteReadOnly(string p){p=LongPathIO.IO(p);if((System.IO.File.GetAttributes(p)&FileAttributes.ReadOnly)!=0)System.IO.File.SetAttributes(p,FileAttributes.Normal);System.IO.File.Delete(p);}
 }
 public static class LongPathDirectory {
  public static bool Exists(string p){return System.IO.Directory.Exists(LongPathIO.IO(p));}
@@ -121,7 +123,7 @@ public static class ManagedInstallation {
  }
  static void Remove(string root,HashSet<string> files){
   var directories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-  foreach(string file in files){for(string d=Path.GetDirectoryName(file);d!=root;d=Path.GetDirectoryName(d))directories.Add(d);if(File.Exists(file))File.Delete(file);}
+  foreach(string file in files){for(string d=Path.GetDirectoryName(file);d!=root;d=Path.GetDirectoryName(d))directories.Add(d);if(File.Exists(file))File.DeleteReadOnly(file);}
   var ordered=new List<string>(directories);ordered.Sort((a,b)=>b.Length.CompareTo(a.Length));
   foreach(string directory in ordered)if(Directory.Exists(directory)&&Directory.GetFileSystemEntries(directory).Length==0)Directory.Delete(directory);
  }
@@ -141,6 +143,7 @@ public static class ManagedInstallation {
    if(new Version(version)>=new Version(running)||version==saved)continue;
    if(Running(root).Exists(p=>(root+p.Value).StartsWith(build,StringComparison.OrdinalIgnoreCase)))continue;
    files.RemoveWhere(file=>!file.StartsWith(build,StringComparison.OrdinalIgnoreCase));
+   files.Add(FilePath(root,"release/"+version+"/Dungeon Blitz Launcher-win32-x64/resources/runtime/host-diagnostics.log")); // Written by the window host.
    Remove(root,files);File.Delete(ledger);
   }
  }

@@ -36,6 +36,10 @@ function installation(dir) {
     fs.mkdirSync(path.join(build, 'resources'), { recursive: true });
     fs.copyFileSync(path.join(dir, '0.3.0.exe'), path.join(build, 'Dungeon Blitz Launcher.exe'));
     fs.writeFileSync(path.join(build, 'resources/app.asar'), version);
+    // Setup keeps the plugin's read-only mark; the window host writes a log.
+    fs.chmodSync(path.join(build, 'resources/app.asar'), 0o444);
+    fs.mkdirSync(path.join(build, 'resources/runtime'));
+    fs.writeFileSync(path.join(build, 'resources/runtime/host-diagnostics.log'), 'log');
     fs.writeFileSync(
       path.join(state, `files-${version}.txt`),
       [

@@ -44,7 +44,7 @@ package {
    main.addEventListener(Event.ENTER_FRAME,UpdateMountLabel,false,-102,true);
    main.addEventListener(Event.ENTER_FRAME,CheckAutorun,false,-103,true);
    main.addEventListener(Event.ENTER_FRAME,CheckPet,false,-105,true);
-   main.addEventListener(Event.ENTER_FRAME,HideUnusedButton,false,-106,true);
+   main.addEventListener(Event.ENTER_FRAME,HideUnusedButtons,false,-106,true);
    main.stage.addEventListener(KeyboardEvent.KEY_DOWN,ManualInput,true,100,true);
    main.stage.addEventListener(KeyboardEvent.KEY_DOWN,ManualInput,false,100,true);
    main.addEventListener(Event.ENTER_FRAME,UpdateRefresh,false,-104,true);
@@ -189,22 +189,33 @@ package {
     }else if(saved){label.defaultTextFormat=saved.format;label.width=saved.width;label.htmlText=saved.html;delete labels[label];}
    }
   }
-  // The 26 December artwork adds a fullscreen button and label that no game code
-  // uses. An unused clip plays through all its states, so it flashed with the
-  // label stuck on screen. Hidden until the game listens to it; F11 still works.
-  private static function HideUnusedButton(event:Event):void {
+  // The 26 December artwork adds a fullscreen button and a Graphics Quality row
+  // that no game code uses. An unused clip plays through all its states, so the
+  // buttons flashed and did nothing. They stay hidden until the game listens.
+  private static function HideUnusedButtons(event:Event):void {
    if(!main||!main.var_523)return;
    for each(var game:Game in main.var_523){
     var hud:MovieClip=game.screenHudTopRight?game.screenHudTopRight.var_2:null;
-    var button:MovieClip=hud?hud.getChildByName("am_Fullscreen") as MovieClip:null;
-    if(!button)continue;
-    if(button.hasEventListener(MouseEvent.CLICK)||button.hasEventListener(MouseEvent.MOUSE_DOWN)||button.hasEventListener(MouseEvent.MOUSE_UP)||button.hasEventListener(MouseEvent.MOUSE_OVER)||button.hasEventListener(MouseEvent.ROLL_OVER)){
-     if(unused[button]){button.visible=true;delete unused[button];}
-     continue;
+    if(hud)ShowIfUsed(hud.getChildByName("am_Fullscreen") as MovieClip,[hud.getChildByName("am_FullscreenTip")]);
+    var menu:MovieClip=game.screenMenu?game.screenMenu.var_2:null;
+    var left:MovieClip=menu?menu.getChildByName("am_QualityLeft") as MovieClip:null;
+    if(!left)continue;
+    // The row's caption and lines have no names; nothing else is at its height.
+    var row:Array=[];
+    for(var index:int=0;index<menu.numChildren;index++){
+     var part:DisplayObject=menu.getChildAt(index);
+     if(part!=left&&part.y>left.y-10&&part.y<left.y+18)row.push(part);
     }
-    var label:DisplayObject=hud.getChildByName("am_FullscreenTip");
-    button.stop();button.visible=false;if(label)label.visible=false;unused[button]=true;
+    ShowIfUsed(left,row);
    }
+  }
+  private static function ShowIfUsed(button:MovieClip,parts:Array):void {
+   if(!button)return;
+   var used:Boolean=button.hasEventListener(MouseEvent.CLICK)||button.hasEventListener(MouseEvent.MOUSE_DOWN)||button.hasEventListener(MouseEvent.MOUSE_UP)||button.hasEventListener(MouseEvent.MOUSE_OVER)||button.hasEventListener(MouseEvent.ROLL_OVER);
+   if(used&&!unused[button])return;
+   if(used)delete unused[button];else {unused[button]=true;button.stop();}
+   button.visible=used;
+   for each(var part:DisplayObject in parts)if(part)part.visible=used;
   }
   public static function MountKey(game:Game):int {
    if(!game||!game.mKeybindManager||game.mKeybindManager.mbStatePickKey)return 0;

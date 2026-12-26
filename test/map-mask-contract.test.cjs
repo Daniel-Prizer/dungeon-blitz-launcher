@@ -38,7 +38,7 @@ test(
     for (const t of before.tags) if (t !== tag) assert(after.tags.some((p) => p.raw.equals(t.raw)));
     assert.equal(
       hash(patchAdaptiveClient(fs.readFileSync(prior), recipe)),
-      'fe7708f2aa4cf2e3764187c48e05420990241986d9c25f45998b626421bab507'
+      'e5b85f275b70d81493171a798a3c2c3d0aec5ba6eb4152a461b9dbba2ce4b779'
     );
     const damaged = Buffer.from(body.bytes);
     damaged[body.codeOffset] ^= 1;
