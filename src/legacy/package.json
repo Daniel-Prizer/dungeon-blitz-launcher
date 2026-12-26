@@ -1,6 +1,6 @@
 {
   "name": "blitz-game-host",
-  "version": "0.34.6",
+  "version": "0.34.7",
   "main": "main.cjs",
   "private": true
 }

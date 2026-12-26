@@ -157,6 +157,7 @@ const hash = (file) => crypto.createHash('sha256').update(fs.readFileSync(file))
     'BlitzAudio.as',
     'BlitzDisplay.as',
     'BlitzFrameCounter.as',
+    'BlitzNet.as',
   ])
     assert.deepEqual(
       asar.extractFile(legacy, file),

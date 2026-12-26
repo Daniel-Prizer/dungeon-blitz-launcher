@@ -43,6 +43,7 @@ function applyDelta(bytes, delta) {
   return zlib.inflateSync(patched.subarray(8));
 }
 function unitOf(name) {
+  if (name.startsWith('Connection.')) return 'network';
   if (name.startsWith('SoundManager.')) return 'audio-mix';
   if (AUDIO_OWNERS.test(name)) return 'audio:' + name;
   return 'display';
@@ -51,6 +52,7 @@ function unitOf(name) {
 function hookCount(name, references) {
   if (name === 'Game.method_1946') return references === 2 ? 1 : null;
   if (name === 'Main.method_561') return references === 6 ? 1 : null;
+  if (name.startsWith('Connection.')) return references === 2 ? 1 : null;
   if (name === 'SoundManager.method_1017') return (references - 2) / 2;
   if (name.startsWith('SoundManager.')) return references / 2;
   if (AUDIO_OWNERS.test(name)) return references / 4;
@@ -81,6 +83,22 @@ function normalize(recipe) {
     })),
     guards: recipe.guards.map((g) => ({ name: g.name, hashes: [g.hash] })),
   };
+}
+// Adds the network unit to a base recipe that predates it: its helper symbols
+// go behind the existing appended ones, so earlier virtual indices keep their
+// meaning. Both methods are then rebased, and --helper BlitzNet compiles the
+// real helper over this stub.
+function ensureNetwork(base) {
+  if (base.edits.some((e) => e.name === 'Connection.SendPacket')) return;
+  const { strings, multinames } = base.pools;
+  for (const name of ['BlitzNet', 'Sent', 'Flush']) {
+    multinames.append.push([7, 1, strings.count + strings.append.length]);
+    strings.append.push(Buffer.from(name).toString('base64'));
+  }
+  const stub = require('./helper-stub.cjs').stubTag('BlitzNet');
+  base.helpers = [...base.helpers, { hash: hash(stub), data: stub.toString('base64') }];
+  for (const name of ['Connection.SendPacket', 'Connection.method_205'])
+    base.edits.push({ name, variants: [{ delta: { inputHash: '' }, references: [0, 0] }] });
 }
 function helperABC(raw) {
   const header = raw.readUInt16LE(0),
@@ -118,6 +136,7 @@ function prepare(source, baseFile, reviewedBindings = []) {
   fs.mkdirSync(dir, { recursive: true });
   const input = fs.readFileSync(source);
   const base = normalize(JSON.parse(fs.readFileSync(baseFile)));
+  ensureNetwork(base);
   const swf = readSWF(input),
     tag = main(swf),
     abc = tag.abc;
@@ -325,10 +344,14 @@ function prepare(source, baseFile, reviewedBindings = []) {
     if ([9, 14, 15, 16].includes(m[0])) return strings[m[1]];
     return '';
   };
-  const helperNames = { audio: new Set(), display: new Set() };
+  const helperNames = { audio: new Set(), display: new Set(), network: new Set() };
   for (const helper of base.helpers) {
     const h = helperABC(Buffer.from(helper.data, 'base64'));
-    const target = h.bodies.some((b) => b.name.startsWith('BlitzAudio.')) ? 'audio' : 'display';
+    const target = h.bodies.some((b) => b.name.startsWith('BlitzAudio.'))
+      ? 'audio'
+      : h.bodies.some((b) => b.name.startsWith('BlitzNet.'))
+        ? 'network'
+        : 'display';
     for (const n of multinameNames(h)) helperNames[target].add(n);
   }
   const interfaceFor = (names, owners) =>
@@ -390,7 +413,8 @@ function prepare(source, baseFile, reviewedBindings = []) {
   const classNames = new Set(abc.traitIndex.filter((t) => t[2] === '').map((t) => t[0]));
   const result = [];
   for (const u of units.values()) {
-    const names = new Set([...u.names, ...helperNames[u.name === 'display' ? 'display' : 'audio']]);
+    const helper = ['display', 'network'].includes(u.name) ? u.name : 'audio';
+    const names = new Set([...u.names, ...helperNames[helper]]);
     const owners = new Set([...u.owners, ...[...names].filter((n) => classNames.has(n))]);
     result.push({
       name: u.name,
@@ -445,7 +469,7 @@ function compileHelpers(source, recipeFile, classes) {
   fs.writeFileSync(current, patched.bytes);
   const jar = path.join(root, '.test-tools/focus/ffdec/ffdec.jar');
   for (const [i, name] of classes.entries()) {
-    assert(/^Blitz(Audio|Display|Input|FrameCounter)$/.test(name), 'Unknown helper ' + name);
+    assert(/^Blitz(Audio|Display|Input|FrameCounter|Net)$/.test(name), 'Unknown helper ' + name);
     let file = path.join(root, 'src/legacy', name + '.as');
     if (name === 'BlitzDisplay') {
       execFileSync('javac', ['-d', dir, path.join(__dirname, 'EmbedCompanionArt.java')], {

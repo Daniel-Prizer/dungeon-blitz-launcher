@@ -62,7 +62,9 @@ function patchExactClient(input, recipe) {
     for (const tag of swf.tags)
       if (
         tag.abc &&
-        tag.abc.bodies.some((body) => /^Blitz(Audio|Display|Input|FrameCounter)\./.test(body.name))
+        tag.abc.bodies.some((body) =>
+          /^Blitz(Audio|Display|Input|FrameCounter|Net)\./.test(body.name)
+        )
       )
         return null;
     const bodies = new Map(main.abc.bodies.map((body) => [body.id, body]));

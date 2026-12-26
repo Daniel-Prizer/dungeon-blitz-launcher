@@ -30,6 +30,10 @@ High FPS has no test commands, so these plans post window messages to the player
 
 Measured on the development PC (3 December client): Original with hardware acceleration renders at 60 FPS after the DirectComposition fix (it ran at 3–4 FPS on the test desktop with DirectComposition enabled). High FPS reaches the 240 cap on menus and 45–65 FPS in town at both 100% and 50% render resolution, so busy scenes are limited by script execution rather than the GPU.
 
+## Send latency
+
+`node scripts/test-send-latency.cjs` runs the real Flash host on the inactive desktop against a local server. The fixture sends eight small packets in every 25 ms frame, first with one flush per packet and then through the shipped `BlitzNet` helper. It fails when batched packets are late (p90 over 100 ms), out of order, or when a packet written just before the connection closes is lost. No account or game server is involved.
+
 ## Independent fixtures
 
 A production-named game executable can trigger a running farmer's process guard. While another game/agent is active, use genuine independently packaged fixtures rather than renaming a production EXE. Never restart or close someone else's session for a test.

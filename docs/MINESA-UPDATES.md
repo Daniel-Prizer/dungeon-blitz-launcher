@@ -21,6 +21,12 @@ For 0.33.9, all 73 SWF assets were checked on both origins: 52 master-list asset
 
 The current upstream door-trigger correction, graphics recovery catches, map recovery and unrelated game methods must remain intact. The launcher does not change dungeon rejoining, loot awards, simulation or server behavior.
 
+## Network sends
+
+The game flushes its socket after every packet. The Flash plugin starts only one queued write per frame once frames leave it no idle time, so a busy scene (each client reports the monsters it runs, about 95 on arrival in Wolf's End) built a queue in front of every later packet: movement, NPC and door requests left up to several seconds late. When the queue drained at once, the server's movement budget rejected part of the walk, and the client ignores that correction for its own character, so the player stayed offset on other screens until the next area. Official AIR writes in the background and has no such queue.
+
+The `network` unit replaces the flush in `Connection.SendPacket` with `BlitzNet.Sent`, which flushes once in `exitFrame`, and flushes before `Connection.method_205` closes a socket. Packet bytes and order are unchanged. On 26 December, position reports from the live starting area went from 978 ms late (p90, just after arriving) to 2 ms; the fixture went from 3,463 ms to 28 ms at worst. `node scripts/test-send-latency.cjs` repeats the fixture through the real host. Singleplayer uses its own exact contract and still sends per packet.
+
 ## Diagnose a change
 
 1. Record the launcher version, symptom and relevant saved settings. Do not delete profiles or reinstall as a first diagnostic.
@@ -33,7 +39,7 @@ Unsupported adaptations retain the unmodified game and a compatibility note. The
 
 ## Feature contract (format 3)
 
-Minesa ships client builds almost daily, and most change methods the launcher never touches. `runtime/game/resources/adaptive-contract-current.json` therefore pins features rather than whole clients. It has 19 independent units: `display` (canvas, widescreen, HUD and input helpers), `audio-mix` (tick and track hooks) and one `audio:<method>` unit per sound-owner wrap. Each unit pins:
+Minesa ships client builds almost daily, and most change methods the launcher never touches. `runtime/game/resources/adaptive-contract-current.json` therefore pins features rather than whole clients. It has 20 independent units: `display` (canvas, widescreen, HUD and input helpers), `audio-mix` (tick and track hooks), one `audio:<method>` unit per sound-owner wrap, and `network` (one send per frame, see below). Each unit pins:
 
 - every hooked method body byte-for-byte (`delta.inputHash`), plus at most eight reviewed variants;
 - every constant-pool entry those bodies and their replacements reference, compared by content rather than index (`uses`);

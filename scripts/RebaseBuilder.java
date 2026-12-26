@@ -83,6 +83,26 @@ public class RebaseBuilder {
   if(body.max_regs<11)throw new Exception("Layout locals changed");
   body.max_stack=Math.max(body.max_stack,4);body.setModified();body.getCode().checkValidOffsets(body);return 1;
  }
+ // Connection.SendPacket: "socket.flush()" becomes "BlitzNet.Sent(socket)". The
+ // writes before it, their order and every branch stay as they were.
+ static int send(ABC abc,MethodBody body)throws Exception{
+  int count=0;
+  for(int i=body.getCode().code.size()-1;i>0;i--){AVM2Instruction inst=body.getCode().code.get(i);
+   if(!inst.definition.instructionName.equals("callpropvoid")||!AudioPatchBuilder.name(abc,inst.operands[0]).equals("flush"))continue;
+   AVM2Instruction socket=body.getCode().code.get(i-1);
+   if(inst.operands[1]!=0||!socket.definition.instructionName.equals("getproperty")||!AudioPatchBuilder.name(abc,socket.operands[0]).equals("socket"))throw new Exception("Unreviewed flush");
+   AudioPatchBuilder.insertAfter(body,i+1,Arrays.asList(AudioPatchBuilder.ins(0x60,abc.constants.getPublicQnameId("BlitzNet",true)),AudioPatchBuilder.ins(0x2b),AudioPatchBuilder.ins(0x4f,abc.constants.getPublicQnameId("Sent",true),1)));
+   body.removeInstruction(i);count++;
+  }
+  body.max_stack+=1;body.setModified();body.getCode().checkValidOffsets(body);return count;
+ }
+ // Connection.method_205 closes the socket: send what this frame wrote first.
+ static int close(ABC abc,MethodBody body)throws Exception{
+  int closes=0;for(AVM2Instruction i:body.getCode().code)if(i.definition.instructionName.equals("callpropvoid")&&AudioPatchBuilder.name(abc,i.operands[0]).equals("close"))closes++;
+  if(closes!=1)throw new Exception("Unreviewed connection close");
+  body.insertAll(0,new ArrayList<>(Arrays.asList(AudioPatchBuilder.ins(0x60,abc.constants.getPublicQnameId("BlitzNet",true)),AudioPatchBuilder.ins(0x4f,abc.constants.getPublicQnameId("Flush",true),0))));
+  body.max_stack=Math.max(body.max_stack,1);body.setModified();body.getCode().checkValidOffsets(body);return 1;
+ }
  // JPEXS finds methods by trait name; an instance constructor has none.
  static MethodBody find(ABC abc,String cls,String method){
   if(!method.equals("iinit"))return abc.findBodyByClassAndName(cls,method);
@@ -100,6 +120,8 @@ public class RebaseBuilder {
     int count;
     if(spec[0].equals("Game.method_1946"))count=canvas(abc,body);
     else if(spec[0].equals("Main.method_561"))count=layout(abc,body);
+    else if(spec[0].equals("Connection.SendPacket"))count=send(abc,body);
+    else if(spec[0].equals("Connection.method_205"))count=close(abc,body);
     else if(spec[0].equals("SoundManager.method_1017"))count=tick(abc,body);
     else if(parts[0].equals("SoundManager"))count=track(abc,body,parts[1]);
     else if(parts[0].equals("Room"))count=AudioPatchBuilder.wrap(abc,body,null,true);

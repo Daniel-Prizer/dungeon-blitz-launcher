@@ -166,6 +166,35 @@ function checkComplete({ input, recipe }) {
 }
 
 test(
+  'packets are sent once per frame through a unit of its own',
+  { skip: !available || !fs.existsSync(december) },
+  () => {
+    const { input, recipe } = load(december);
+    const network = recipe.units.find((unit) => unit.name === 'network');
+    assert.deepEqual(network.edits.map((edit) => edit.name).sort(), [
+      'Connection.SendPacket',
+      'Connection.method_205',
+    ]);
+    // The connection code is the same in every supported build.
+    for (const file of [source, later, evening, december])
+      if (fs.existsSync(file))
+        assert(adaptiveClient(fs.readFileSync(file), recipe).units.includes('network'), file);
+    const helper = recipe.helpers.filter((entry) =>
+      Buffer.from(entry.data, 'base64').includes(Buffer.from('BlitzNet'))
+    );
+    assert.equal(helper.length, 1);
+    for (const name of ['Sent', 'Flush', 'EXIT_FRAME', 'connected'])
+      assert(Buffer.from(helper[0].data, 'base64').includes(Buffer.from(name)), name);
+    // An upstream change to the sender leaves sending original, nothing else.
+    const result = adaptiveClient(mutate(input, 'Connection.SendPacket'), recipe);
+    assert.deepEqual(
+      result.units,
+      units(recipe).filter((name) => name !== 'network')
+    );
+  }
+);
+
+test(
   'an upstream change to a display guard keeps the audio units and the original display code',
   { skip: !available },
   () => {
