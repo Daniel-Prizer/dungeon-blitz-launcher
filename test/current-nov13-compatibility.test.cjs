@@ -27,7 +27,7 @@ test('November interface restores existing features, preserves upstream code and
   );
   const output = patchAdaptiveClient(input, recipe);
   assert(output);
-  assert.equal(hash(output), 'b604c2ee20c696624798bd82ff7d453ef196dd51ecb346c50ff47f17de8168c7');
+  assert.equal(hash(output), '252f1a95633d8968fab80c210927589ee7f3b2b1f529f1a67242395387c70e10');
   const swf = readSWF(input),
     parsed = readSWF(output);
   const main = (value) =>

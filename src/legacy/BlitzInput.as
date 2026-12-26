@@ -2,7 +2,9 @@ package {
  import flash.external.ExternalInterface;
  import flash.events.KeyboardEvent;
  import flash.events.Event;
+ import flash.display.DisplayObject;
  import flash.display.DisplayObjectContainer;
+ import flash.display.MovieClip;
  import flash.display.Sprite;
  import flash.display.Graphics;
  import flash.events.MouseEvent;
@@ -35,12 +37,14 @@ package {
   private static var petPressedAt:uint=0;
   private static var petBackoff:uint=0;
   private static var petPresses:uint=0;
+  private static var unused:Dictionary=new Dictionary(true);
   public static function Attach(value:Main):void {
    main=value;
    if(!registered&&ExternalInterface.available){ExternalInterface.addCallback("BlitzMount",Mount);ExternalInterface.addCallback("BlitzSetMountShortcut",SetMountShortcut);ExternalInterface.addCallback("BlitzAutorun",Autorun);ExternalInterface.addCallback("BlitzStopAutorun",StopAutorun);ExternalInterface.addCallback("BlitzResumeCharacter",ResumeCharacter);ExternalInterface.addCallback("BlitzRefreshState",RefreshState);ExternalInterface.addCallback("BlitzSetAutoPet",SetAutoPet);ExternalInterface.addCallback("BlitzPetState",PetState);registered=true;}
    main.addEventListener(Event.ENTER_FRAME,UpdateMountLabel,false,-102,true);
    main.addEventListener(Event.ENTER_FRAME,CheckAutorun,false,-103,true);
    main.addEventListener(Event.ENTER_FRAME,CheckPet,false,-105,true);
+   main.addEventListener(Event.ENTER_FRAME,HideUnusedButton,false,-106,true);
    main.stage.addEventListener(KeyboardEvent.KEY_DOWN,ManualInput,true,100,true);
    main.stage.addEventListener(KeyboardEvent.KEY_DOWN,ManualInput,false,100,true);
    main.addEventListener(Event.ENTER_FRAME,UpdateRefresh,false,-104,true);
@@ -183,6 +187,23 @@ package {
       var format:TextFormat=label.defaultTextFormat;format.size=11;label.defaultTextFormat=format;label.width=50;label.text="L Shift";label.setTextFormat(format);
      }
     }else if(saved){label.defaultTextFormat=saved.format;label.width=saved.width;label.htmlText=saved.html;delete labels[label];}
+   }
+  }
+  // The 26 December artwork adds a fullscreen button and label that no game code
+  // uses. An unused clip plays through all its states, so it flashed with the
+  // label stuck on screen. Hidden until the game listens to it; F11 still works.
+  private static function HideUnusedButton(event:Event):void {
+   if(!main||!main.var_523)return;
+   for each(var game:Game in main.var_523){
+    var hud:MovieClip=game.screenHudTopRight?game.screenHudTopRight.var_2:null;
+    var button:MovieClip=hud?hud.getChildByName("am_Fullscreen") as MovieClip:null;
+    if(!button)continue;
+    if(button.hasEventListener(MouseEvent.CLICK)||button.hasEventListener(MouseEvent.MOUSE_DOWN)||button.hasEventListener(MouseEvent.MOUSE_UP)||button.hasEventListener(MouseEvent.MOUSE_OVER)||button.hasEventListener(MouseEvent.ROLL_OVER)){
+     if(unused[button]){button.visible=true;delete unused[button];}
+     continue;
+    }
+    var label:DisplayObject=hud.getChildByName("am_FullscreenTip");
+    button.stop();button.visible=false;if(label)label.visible=false;unused[button]=true;
    }
   }
   public static function MountKey(game:Game):int {

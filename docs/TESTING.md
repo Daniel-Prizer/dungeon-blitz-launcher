@@ -29,7 +29,7 @@ Measured on the development PC (3 December client): the game with hardware accel
 
 ## Send latency
 
-`node scripts/test-send-latency.cjs` runs the real Flash host on the inactive desktop against a local server. The fixture sends eight small packets in every 25 ms frame, first with one flush per packet and then through the shipped `BlitzNet` helper. It fails when batched packets are late (p90 over 100 ms), out of order, or when a packet written just before the connection closes is lost. No account or game server is involved.
+`node scripts/test-send-latency.cjs` runs the real Flash host on the inactive desktop against a local server. The fixture sends eight small packets in every 25 ms frame and, every 40th frame, 60 more between timeline moves that repeat `EXIT_FRAME` as a loading area does; first with one flush per packet and then through the shipped `BlitzNet` helper. It fails when batched packets are late (p90 over 100 ms), out of order, or when a packet written just before the connection closes is lost. No account or game server is involved.
 
 ## Independent fixtures
 
@@ -41,7 +41,7 @@ A production-named game executable can trigger a running farmer's process guard.
 - `test-refresh-launcher.cjs <refresh-fixture.swf> <independent-host.exe>`: click the actual Flash refresh button, replace the game through the real launcher, select the same synthetic character and preserve fullscreen, resolution, zoom and saved settings. The isolated host must be `LocalWorldCompatibilityFixture.exe`; no production profile is used.
 - `test-packaged-singleplayer.cjs`: actual packaged utility/server lifecycle, artwork, normal stop/restart and production archive-integrity positive/negative controls.
 - `test-updater-electron.cjs --packaged --isolated-fixture`: packaged updater module, signatures, physical ASAR hashes, progress, tamper rejection, cleanup and rollback.
-- `test-installer.cjs --isolated-fixture`: fresh/repeat install, registration, real shortcut files, busy-process refusal, path rejection, newer-build retention, signed rollback and managed uninstall.
+- `test-installer.cjs --isolated-fixture`: fresh/repeat install, registration, real shortcut files, busy-process refusal, path rejection, newer-build retention, old-build cleanup, signed rollback and managed uninstall.
 - `test-previous-updater.cjs <signed-manifest> <retained-shim>`: complete new payload through an older signed native updater.
 
 Run the updater fixture before the installer fixture. Test installations and their desktop helper use physical paths; native junction protection and Inno's redirection guard remain enabled. Test installers use a separate registration identity and shortcuts inside their own disposable folder.

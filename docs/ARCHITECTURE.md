@@ -2,15 +2,15 @@
 
 ## Processes
 
-| Component                                    | Responsibility                                                                 |
-| -------------------------------------------- | ------------------------------------------------------------------------------ |
-| Electron shell: main.cjs, preload.cjs, ui.js | Local Settings, window layout, preferences and update coordination             |
-| LegacyRuntime                                | Start the game host and exchange validated control messages                    |
-| legacy/main.cjs and NativeHost.cs            | Flash window, client interception, attachment, input and process-scoped audio  |
-| BlitzDisplay / BlitzAudio / BlitzInput       | Revision-checked game presentation, audio and own-stage input helpers          |
-| Retained GPU session and workers             | Research fixtures only; no production renderer choice                          |
-| Singleplayer utility process                 | One owned local server/world per profile                                       |
-| UpdateInstaller / InstallMaintenance         | Verified file installation, previous-build retention and recorded-file cleanup |
+| Component                                    | Responsibility                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------------- |
+| Electron shell: main.cjs, preload.cjs, ui.js | Local Settings, window layout, preferences and update coordination            |
+| LegacyRuntime                                | Start the game host and exchange validated control messages                   |
+| legacy/main.cjs and NativeHost.cs            | Flash window, client interception, attachment, input and process-scoped audio |
+| BlitzDisplay / BlitzAudio / BlitzInput       | Revision-checked game presentation, audio and own-stage input helpers         |
+| Retained GPU session and workers             | Research fixtures only; no production renderer choice                         |
+| Singleplayer utility process                 | One owned local server/world per profile                                      |
+| UpdateInstaller / InstallMaintenance         | Verified file installation, one previous build kept, recorded-file cleanup    |
 
 These process boundaries are useful. Remote game content should not share the shell's privileges; server shutdown and native controls also need independent lifecycles. Collapsing the application into one process would weaken those boundaries.
 

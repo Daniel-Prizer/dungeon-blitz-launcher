@@ -176,6 +176,8 @@ let standIn = null;
     note(
       'PASS updater records new managed files, refreshes Windows version; old Setup retains newer build/version instead of downgrading'
     );
+    // Cleanup after an update must leave the build that rollback needs.
+    run(native, ['prune', installed, future]);
     assert.equal(
       run(native, ['previous', installed]).toString().trim(),
       current,

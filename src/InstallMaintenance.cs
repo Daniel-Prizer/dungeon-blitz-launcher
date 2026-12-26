@@ -65,13 +65,21 @@ public static class ManagedInstallation {
   NoLink(file);
   return file;
  }
- public static void Check(string root,int allowed=0){
-  root=Root(root);
-  NoLink(Path.Combine(root,"Dungeon Blitz Launcher.exe"));
+ // Executable paths, relative to the installation, of everything running from it.
+ static List<KeyValuePair<int,string>> Running(string root){
+  var found=new List<KeyValuePair<int,string>>();
   foreach(var process in Process.GetProcesses())using(process){
    string executable=null;IntPtr handle=OpenProcess(0x1000,false,process.Id);
    if(handle!=IntPtr.Zero)try{var buffer=new StringBuilder(32768);int length=buffer.Capacity;if(QueryFullProcessImageName(handle,0,buffer,ref length))executable=buffer.ToString();}finally{CloseHandle(handle);}
-   if(process.Id!=allowed&&(allowed==0||process.Id!=Process.GetCurrentProcess().Id)&&executable!=null&&Path.GetFullPath(executable).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)&&!Regex.IsMatch(executable.Substring(root.Length),@"^\\\.launcher-install\\unins\d+\.exe$",RegexOptions.IgnoreCase))throw new Exception("Close the installed Dungeon Blitz Launcher before installing or uninstalling. Your game will not be closed automatically.");
+   if(executable!=null&&Path.GetFullPath(executable).StartsWith(root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))found.Add(new KeyValuePair<int,string>(process.Id,executable.Substring(root.Length)));
+  }
+  return found;
+ }
+ public static void Check(string root,int allowed=0){
+  root=Root(root);
+  NoLink(Path.Combine(root,"Dungeon Blitz Launcher.exe"));
+  foreach(var process in Running(root)){
+   if(process.Key!=allowed&&(allowed==0||process.Key!=Process.GetCurrentProcess().Id)&&!Regex.IsMatch(process.Value,@"^\\\.launcher-install\\unins\d+\.exe$",RegexOptions.IgnoreCase))throw new Exception("Close the installed Dungeon Blitz Launcher before installing or uninstalling. Your game will not be closed automatically.");
   }
  }
  public static void Record(string root,string version,System.Collections.IEnumerable files){
@@ -107,22 +115,45 @@ public static class ManagedInstallation {
   }
   string temp=Path.Combine(root,".previous-"+Guid.NewGuid().ToString("N")+".exe");File.Copy(current,temp,false);if(File.Exists(previous))File.Replace(temp,previous,null);else File.Move(temp,previous);
  }
+ static void ReadRecord(string root,string ledger,HashSet<string> files){
+  if(!Version(Path.GetFileNameWithoutExtension(ledger).Substring(6))||new FileInfo(LongPathIO.IO(ledger)).Length>4000000||(File.GetAttributes(ledger)&FileAttributes.ReparsePoint)!=0)throw new Exception("Invalid installation record");
+  foreach(string relative in File.ReadAllLines(ledger)){files.Add(FilePath(root,relative));if(files.Count>100000)throw new Exception("Too many managed files");}
+ }
+ static void Remove(string root,HashSet<string> files){
+  var directories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+  foreach(string file in files){for(string d=Path.GetDirectoryName(file);d!=root;d=Path.GetDirectoryName(d))directories.Add(d);if(File.Exists(file))File.Delete(file);}
+  var ordered=new List<string>(directories);ordered.Sort((a,b)=>b.Length.CompareTo(a.Length));
+  foreach(string directory in ordered)if(Directory.Exists(directory)&&Directory.GetFileSystemEntries(directory).Length==0)Directory.Delete(directory);
+ }
+ static string ShimVersion(string file){NoLink(file);var info=FileVersionInfo.GetVersionInfo(file);return info.FileMajorPart+"."+info.FileMinorPart+"."+info.FileBuildPart;}
+ // Removes builds older than the running one, except the saved previous build
+ // that "Restore previous version" needs. The launcher is open meanwhile, so a
+ // build in use, a newer build and files outside the records all stay.
+ public static void Prune(string root,string running){
+  root=Root(root);string state=Path.Combine(root,".launcher-install"),releases=Path.Combine(root,"release");
+  if(!Directory.Exists(state)||!File.Exists(Path.Combine(state,"app-id.txt")))return; // Portable layouts keep no records.
+  Root(state);Root(releases);string previous=Path.Combine(root,"Dungeon Blitz Launcher.previous.exe");
+  if(!Version(running)||ShimVersion(Path.Combine(root,"Dungeon Blitz Launcher.exe"))!=running)throw new Exception("Only the current launcher can remove older builds");
+  string saved=File.Exists(previous)?ShimVersion(previous):"";
+  foreach(string ledger in Directory.GetFiles(state,"files-*.txt")){
+   var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);ReadRecord(root,ledger,files);
+   string version=Path.GetFileNameWithoutExtension(ledger).Substring(6),build=Path.Combine(releases,version)+Path.DirectorySeparatorChar;
+   if(new Version(version)>=new Version(running)||version==saved)continue;
+   if(Running(root).Exists(p=>(root+p.Value).StartsWith(build,StringComparison.OrdinalIgnoreCase)))continue;
+   files.RemoveWhere(file=>!file.StartsWith(build,StringComparison.OrdinalIgnoreCase));
+   Remove(root,files);File.Delete(ledger);
+  }
+ }
  public static void Cleanup(string root){
   root=Root(root);Check(root);string state=Path.Combine(root,".launcher-install");Root(state);
   string identity=Path.Combine(state,"app-id.txt");Guid id;
   NoLink(identity);if(!File.Exists(identity)||!Guid.TryParse(File.ReadAllText(identity).Trim(),out id))throw new Exception("Installation record is missing");
   string[] ledgers=Directory.GetFiles(state,"files-*.txt");if(ledgers.Length>1000)throw new Exception("Too many installation records");
-  var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var directories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-  foreach(string ledger in ledgers){
-   if(!Version(Path.GetFileNameWithoutExtension(ledger).Substring(6))||new FileInfo(LongPathIO.IO(ledger)).Length>4000000||(File.GetAttributes(ledger)&FileAttributes.ReparsePoint)!=0)throw new Exception("Invalid installation record");
-   foreach(string relative in File.ReadAllLines(ledger)){string file=FilePath(root,relative);files.Add(file);if(files.Count>100000)throw new Exception("Too many managed files");}
-  }
+  var files=new HashSet<string>(StringComparer.OrdinalIgnoreCase);foreach(string ledger in ledgers)ReadRecord(root,ledger,files);
   // Validate all paths before changing anything. Leave unknown files and all
   // account/settings data alone, even when the user chose a custom directory.
   string previous=Path.Combine(root,"Dungeon Blitz Launcher.previous.exe");if(File.Exists(previous)){FilePath(root,"Dungeon Blitz Launcher.exe");if((File.GetAttributes(previous)&FileAttributes.ReparsePoint)!=0)throw new Exception("Previous launcher is a link");files.Add(previous);}
-  foreach(string file in files){for(string d=Path.GetDirectoryName(file);d!=root;d=Path.GetDirectoryName(d))directories.Add(d);if(File.Exists(file))File.Delete(file);}
-  var ordered=new List<string>(directories);ordered.Sort((a,b)=>b.Length.CompareTo(a.Length));
-  foreach(string directory in ordered)if(Directory.Exists(directory)&&Directory.GetFileSystemEntries(directory).Length==0)Directory.Delete(directory);
+  Remove(root,files);
   foreach(string ledger in ledgers)File.Delete(ledger);
  }
 }

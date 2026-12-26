@@ -529,6 +529,7 @@ async function start() {
         waitPids: () => [game?.child?.pid, game?.host?.pid, singleplayer?.child?.pid],
       });
       updater.on('state', publish);
+      void updater.removeOldBuilds();
       updater.start();
     } else
       updater = {

@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-- Work in this launcher repository. Preserve unrelated changes, imported runtimes, old builds, installers, profiles and agent-owned copies. Do not edit a separate server checkout.
+- Work in this launcher repository. Preserve unrelated changes, imported runtimes, canonical old releases, installers, profiles and agent-owned copies. Do not edit a separate server checkout.
 - Do not operate the user's input desktop, pointer, keyboard, clipboard or visible game. Use hidden synthetic tests or the guarded inactive desktop; never switch to it. No subagents unless requested.
 - Never access saved authentication or log into an account during automated testing. Separate human-authorized live QA needs an explicit account/character scope and must keep credentials/captures private.
 - Do not stop or restart games, farmers, servers or another agent's work. Branded production test processes can trigger process guards; use genuine independent fixtures. Read the local version hold before installation and honor update opt-out.
@@ -33,7 +33,7 @@ The High FPS player was removed in 0.35.0 ([why](research/native-player/README.m
 
 - Import the owned server only from pinned immutable Git objects, excluding accounts/saves/environment/working changes. One locked world per profile, OS-assigned loopback ports and graceful persistence on shutdown. Manual local URLs remain external. Singleplayer uses its own exact contract.
 - Keep code/dependencies in the secondary ASAR and static streamed content unpacked. Register every opened archive in INTEGRITY/ELECTRONASAR and test with exact production fuses, including a missing-entry negative control.
-- Follow [Security](SECURITY.md) for origin restrictions, sanitized child environments, bounded/authenticated pipes, signed updates and recorded-file cleanup. Never expose a private key or bypass signature/hash/path/extra-file/running-process checks. Use original-fs for physical update ASAR files and helper-local long-path I/O; reject incoming device paths and junctions.
+- Follow [Security](SECURITY.md) for origin restrictions, sanitized child environments, bounded/authenticated pipes, signed updates and recorded-file cleanup. Never expose a private key or bypass signature/hash/path/extra-file/running-process checks. An installation keeps the running and the previous build; the launcher removes older ones at startup (`Prune`). Use original-fs for physical update ASAR files and helper-local long-path I/O; reject incoming device paths and junctions.
 - Do not promote the projector prototype while persistence fails. Do not ship an unverified game runtime migration.
 
 ## Changes and verification

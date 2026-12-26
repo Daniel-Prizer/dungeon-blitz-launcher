@@ -17,15 +17,31 @@ On 25 December both origins served a 1,401,137-byte client (`swf-dd03ecc28735`, 
 
 Patch 0.34.6 adds a reviewed variant of each. `scripts/RebaseBuilder.java` now also rebases the layout method and instance constructors. The three 3 December builds stay supported.
 
+On 26 December both origins served a 1,465,995-byte client (`swf-60f7d89534ef`, SHA-256 `9767b31d80ff11af86f41654d134747c25068f6c0692078c93196ae6fee51fd9`). 0.35.0 kept 19 of its 20 units: `ChatBubble.method_328` now passes its text through `ChatChannels.BubbleText`, so only the chat-bubble sound level fell back. 0.36.0 adds the reviewed variant. No guard or SymbolClass tag changed. That day's `UI_4.swf` also adds `am_Fullscreen` and `am_FullscreenTip` to `a_HudTopRight`, which no game code uses: in the unmodified game the button flashes through its states beside a stuck "Change Fullscreen" label. `BlitzInput.HideUnusedButton` hides both until the game listens to the button.
+
 For 0.33.9, all 73 SWF assets were checked on both origins: 52 master-list assets and 21 level libraries. Four changed since 0.33.8: LevelsAC, LevelsLI07, LevelsNR and UI_4. Their original bytes are retained without launcher edits. Exact layouts and reusable recipes live in src/legacy. The local-client contract remains restricted to the selected loopback origin. Deployment evidence is not permission to accept future hashes. The retained-world GPU adapter is research only.
 
 The current upstream door-trigger correction, graphics recovery catches, map recovery and unrelated game methods must remain intact. The launcher does not change dungeon rejoining, loot awards, simulation or server behavior.
 
 ## Network sends
 
-The game flushes its socket after every packet. The Flash plugin starts only one queued write per frame once frames leave it no idle time, so a busy scene (each client reports the monsters it runs, about 95 on arrival in Wolf's End) built a queue in front of every later packet: movement, NPC and door requests left up to several seconds late. When the queue drained at once, the server's movement budget rejected part of the walk, and the client ignores that correction for its own character, so the player stayed offset on other screens until the next area. Official AIR writes in the background and has no such queue.
+The game flushes its socket after every packet. The Flash plugin starts only one queued write per frame once frames leave it no idle time, so a busy scene (each client reports the monsters it runs, about 95 on arrival in Wolf's End) built a queue in front of every later packet: movement, NPC and door requests left up to several seconds late, and other players saw the character where it had been. The archived server's movement budget would also reject part of a walk that arrives in one burst; the live server sent no such correction in any recorded run. Official AIR writes in the background and has no such queue.
 
-The `network` unit replaces the flush in `Connection.SendPacket` with `BlitzNet.Sent`, which flushes once in `exitFrame`, and flushes before `Connection.method_205` closes a socket. Packet bytes and order are unchanged. On 26 December, position reports from the live starting area went from 978 ms late (p90, just after arriving) to 2 ms; the fixture went from 3,463 ms to 28 ms at worst. `node scripts/test-send-latency.cjs` repeats the fixture through the real host. Singleplayer uses its own exact contract and still sends per packet.
+The `network` unit replaces the flush in `Connection.SendPacket` with `BlitzNet.Sent`, which flushes once per rendered frame, and flushes before `Connection.method_205` closes a socket. Packet bytes and order are unchanged.
+
+The clock is `ENTER_FRAME`, not `EXIT_FRAME`: every `gotoAndStop` dispatches `EXIT_FRAME` again, about 60 times while an area loads. 0.34.7 and 0.35.0 flushed on each of those, so the first packets after arriving still queued for about 60 frames (up to 4.6 s on a loaded PC).
+
+Measured on the live game on 26 December, walking for 20 s right after arriving, with 25 ms of extra work per frame and a busy PC:
+
+| Version                      | Report late, worst | Distance between the character and the position the server had, typical / worst |
+| ---------------------------- | ------------------ | ------------------------------------------------------------------------------- |
+| 0.34.6, one flush per packet | 15.4 s             | 657 / 1,344 px                                                                  |
+| 0.35.0, `EXIT_FRAME`         | 2.5–4.6 s          | 46–56 / 660–1,278 px                                                            |
+| 0.36.0, `ENTER_FRAME`        | 7 ms               | 39 / 87 px                                                                      |
+
+Official AIR, measured without that load, is 25 / 67 px: the game reports a walk about four times a second.
+
+`node scripts/test-send-latency.cjs` repeats both cases through the real host. Singleplayer uses its own exact contract and still sends per packet.
 
 ## Diagnose a change
 
@@ -81,7 +97,7 @@ The original reusable recipe derives from the reviewed October 11 source, SHA-25
 
 Follow [the test matrix](TESTING.md). Exercise real native artwork, input, camera, map, transitions, fullscreen, density changes and unknown-client fallback. Review owned screenshots; report account-free or inactive-desktop limits accurately.
 
-For a release, synchronize versions, package in staging, retain production integrity fuses, sign and verify all physical files, then test the packaged updater and installer. [Development](DEVELOPMENT.md) describes publication. Keep old builds, the local version hold and update opt-out. Never interrupt a running game or install into an agent-owned copy.
+For a release, synchronize versions, package in staging, retain production integrity fuses, sign and verify all physical files, then test the packaged updater and installer. [Development](DEVELOPMENT.md) describes publication. Keep the canonical old releases, the local version hold and update opt-out. Never interrupt a running game or install into an agent-owned copy.
 
 Historical review notes remain in Git at the corresponding release tags.
 

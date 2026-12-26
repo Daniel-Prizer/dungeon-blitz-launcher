@@ -30,7 +30,7 @@ Automatic updates use a fixed GitHub repository and a pinned Ed25519 public key.
 
 The private signing key is outside Git and restricted to its owner and SYSTEM. Release access alone cannot create an accepted automatic update. Same-user malware or theft of the signing key remains outside that protection.
 
-The per-user installer requires no elevation. Installation refuses while this installation has a running process; it never closes a game. Updates assemble a versioned build before replacing the root launcher and preserve previous shims. Uninstall removes recorded application files and leaves profiles and unrelated files.
+The per-user installer requires no elevation. Installation refuses while this installation has a running process; it never closes a game. Updates assemble a versioned build before replacing the root launcher and preserve previous shims. At startup the launcher removes recorded files of builds older than the running one, except the saved previous build, and finished update downloads; newer, running and unrecorded files stay. Uninstall removes recorded application files and leaves profiles and unrelated files.
 
 **The Setup EXE is not Authenticode signed.** Its published checksum verifies the download; the portable update payload has the separate Ed25519 signature. The Inno compiler's publisher signature is not a signature on our installer.
 

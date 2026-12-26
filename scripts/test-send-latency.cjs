@@ -85,11 +85,13 @@ async function run() {
       text = lines.pop();
       for (const line of lines) {
         const [kind, value, sent] = line.split(' ');
-        if (kind === 'MODE') result = results[value] = { late: [], ordered: true, end: null };
+        if (kind === 'MODE')
+          result = results[value] = { late: [], ordered: true, end: null, nested: 0 };
         else if (kind === 'P') {
           if (Number(value) !== result.late.length) result.ordered = false;
           result.late.push(now - Number(sent));
-        } else if (kind === 'END') result.end = Number(value);
+        } else if (kind === 'LOAD') result.nested = Math.max(result.nested, Number(value));
+        else if (kind === 'END') result.end = Number(value);
       }
     });
     socket.on('close', () => {
@@ -155,6 +157,7 @@ async function run() {
   fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify(summary, null, 1));
   const batched = results.batched;
   assert(batched.late.length > 500, 'The fixture must send a game-like stream');
+  assert(batched.nested > 30, 'The fixture must repeat EXIT_FRAME like a loading area');
   assert(batched.ordered, 'Packet order must not change');
   assert.equal(batched.end, batched.late.length, 'A packet written just before close must arrive');
   assert(summary.batched.p90 <= 100, `Batched packets were late: ${JSON.stringify(summary)}`);

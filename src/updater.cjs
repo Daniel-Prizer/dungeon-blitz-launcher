@@ -3,6 +3,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto'),
   { EventEmitter } = require('node:events'),
+  { promisify } = require('node:util'),
   { execFile, spawn } = require('node:child_process');
 // Electron's normal fs presents .asar files as virtual directories. Update
 // payloads must be hashed, enumerated and removed as physical signed files.
@@ -152,6 +153,31 @@ class Updater extends EventEmitter {
       this.publish({ previousVersion: '', rollbackError: '' });
     }
   }
+  // Updates only ever return to the saved previous build, so older ones and
+  // finished downloads are removed. Whatever is still in use waits for the
+  // next start. Called once, before this session can stage anything itself.
+  async removeOldBuilds() {
+    this.cleaning = new AbortController();
+    const { signal } = this.cleaning;
+    try {
+      for (const name of disk.existsSync(this.cache) ? disk.readdirSync(this.cache) : []) {
+        if (!/^(stage|rollback)-[A-Za-z0-9]+$/.test(name)) continue;
+        const dir = path.join(this.cache, name);
+        try {
+          // An installer that is still running keeps its own copy locked.
+          await disk.promises.rm(path.join(dir, 'UpdateInstaller.exe'), { force: true });
+          await disk.promises.rm(dir, { recursive: true, force: true });
+        } catch {}
+      }
+      await promisify(execFile)(this.helper, ['prune', this.installRoot, this.current], {
+        windowsHide: true,
+        timeout: 300000,
+        signal,
+      });
+    } catch (error) {
+      if (!signal.aborted) console.error('Old builds were not removed:', error.message);
+    }
+  }
   async prepareRollback() {
     if (this.busy) throw Error('Wait for the current update operation to finish.');
     this.busy = true;
@@ -217,6 +243,8 @@ class Updater extends EventEmitter {
     clearTimeout(this.first);
     clearInterval(this.timer);
     if (cancel) this.controller?.abort();
+    // The helper runs from the installation; an update must not wait for it.
+    if (cancel) this.cleaning?.abort();
   }
   checkForClientUpdate() {
     // One extra automatic check per launcher session. Remote game reloads must

@@ -19,6 +19,7 @@ const evening = path.join(root, '.test-tools/current-dec3c/source.swf');
 // By 25 December Minesa had recompiled the sound manager, given the stage layout
 // a configurable scale ceiling and bound four status icons.
 const december = path.join(root, '.test-tools/current-dec25/source.swf');
+const boxing = path.join(root, '.test-tools/current-dec26/source.swf');
 const contract = path.join(root, 'runtime/game/resources/adaptive-contract-current.json');
 const available = fs.existsSync(source) && fs.existsSync(contract);
 const load = (file = source) => ({
@@ -58,6 +59,7 @@ for (const [label, file] of [
   ['3 Dec afternoon', later],
   ['3 Dec evening', evening],
   ['25 Dec', december],
+  ['26 Dec', boxing],
 ])
   test(
     `feature contract applies every unit to the ${label} client and changes only hooked bodies`,
@@ -176,14 +178,14 @@ test(
       'Connection.method_205',
     ]);
     // The connection code is the same in every supported build.
-    for (const file of [source, later, evening, december])
+    for (const file of [source, later, evening, december, boxing])
       if (fs.existsSync(file))
         assert(adaptiveClient(fs.readFileSync(file), recipe).units.includes('network'), file);
     const helper = recipe.helpers.filter((entry) =>
       Buffer.from(entry.data, 'base64').includes(Buffer.from('BlitzNet'))
     );
     assert.equal(helper.length, 1);
-    for (const name of ['Sent', 'Flush', 'EXIT_FRAME', 'connected'])
+    for (const name of ['Sent', 'Flush', 'ENTER_FRAME', 'connected'])
       assert(Buffer.from(helper[0].data, 'base64').includes(Buffer.from(name)), name);
     // An upstream change to the sender leaves sending original, nothing else.
     const result = adaptiveClient(mutate(input, 'Connection.SendPacket'), recipe);

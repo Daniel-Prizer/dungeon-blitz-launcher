@@ -4,7 +4,7 @@ A Windows launcher for Dungeon Blitz, with the original Flash runtime, multiplay
 
 ## Install
 
-Download **Dungeon Blitz Launcher Setup.exe** from the [latest release](https://github.com/Daniel-Prizer/dungeon-blitz-launcher/releases/latest). The portable ZIP is available on the same page. Updates install after the game closes and keep the previous build.
+Download **Dungeon Blitz Launcher Setup.exe** from the [latest release](https://github.com/Daniel-Prizer/dungeon-blitz-launcher/releases/latest). The portable ZIP is available on the same page. Updates install after the game closes. The launcher keeps the previous version, so you can go back to it in Settings, and removes older ones.
 
 ## Features
 
